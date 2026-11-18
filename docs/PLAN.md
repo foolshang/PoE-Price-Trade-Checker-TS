@@ -145,9 +145,9 @@ starts (the Checker's filter page reuses phase 2-3 output).
 3. ~~**Clipboard restore** (`f5_restore_clipboard`, default on) belongs in the settings window as a checkbox.~~ **Done:** the checkbox is in F8 (`apps/checker/src/renderer/settings.ts:63`), tested by `tests/checker/phase5.e2e.ts` (default on, unticked and saved).
 4. **Influence / item-state filters in the trade search (post-release work).** The parser keeps the item's labels (`ParsedItem.influences`: Searing Exarch, Eater of Worlds, Shaper, Elder, Crusader, Hunter, Redeemer, Warlord; `ParsedItem.flags`: Fractured Item, Synthesised Item, Mirrored, Split ...) but nothing uses them yet. Later: tick boxes in the F5 popup that add the matching trade filters (`misc_filters`: `searing_item`, `tangled_item`, `fractured_item`, ... and the `pseudo_has_<name>_influence` stats).
 
-### v1.0.1 (built, not released)
+### v1.0.1 (released 2026-11-18)
 
-League choice on the filter page (all three programs), hub schema guards, `planFetch` removed, tier "no base" message, Hardcore reads the item lists of the softcore main league (no hardcore file for the lists), CHANGELOG 1.0.1, installers built. Done: e2e of the installed exes (`test:desktop` 49 / 49, `test:checker` 132 / 132 after the update group B fix), update rehearsal 1.0.0 -> 1.0.1 with a local feed (both programs). Waiting: Winai's test in the game, the GitHub dry run, then Winai's order to tag.
+League choice on the filter page (all three programs), hub schema guards, `planFetch` removed, tier "no base" message, Hardcore reads the item lists of the softcore main league (no hardcore file for the lists), CHANGELOG 1.0.1, installers built. Done: e2e of the installed exes (`test:desktop` 49 / 49, `test:checker` 132 / 132 after the update group B fix), update rehearsal 1.0.0 -> 1.0.1 with a local feed (both programs). Released: tag v1.0.1 on 7ca3ef2, CI green (build, web, publish), both Releases are Latest. Open: Winai's test in the game (Whitelist filter), a real update of an installed 1.0.0.
 
 ### After the release (not started)
 

@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-11-18 (1) - v1.0.1 released (master and tag v1.0.1 pushed, CI green)
+
+- **Release:** master fast-forwarded to 7ca3ef2 and pushed (the dry run of branch release/1.0.1 on 7ca3ef2 had passed, run 43848387142); tag `v1.0.1` (annotated, tag object 8ed531f, commit 7ca3ef2) pushed; run 44241847268 (push v1.0.1): build, web / deploy-web, publish all success. Branch release/1.0.1 deleted on origin and locally. No workflow starts from a push to master (release.yml only on tags `v*`; deploy-web / rollback-web only by hand or from release.yml).
+- **Checked after the release:** v1.0.1 is Latest and not a pre-release in both foolshang/PoE-Price-Trade-Checker-TS and foolshang/PoE-Filter-Generator; each has Setup + blockmap + latest.yml + Portable zip (Setup 103.6 MB / 103.0 MB); `latest.yml` says 1.0.1, and its sha512 and size match the downloaded Setup; `releases/latest/download/latest.yml` of both repos (the feed the 1.0.0 programs read) answers version 1.0.1; the page https://foolshang.github.io/PoE-Filter-Generator/ answers 200 with `web-1.0.1` in its script, `/legacy/` answers 200, gh-pages commit 'web TS 1.0.1'. The public README has no version number (it links releases/latest), so it needed no change (no new commit there).
+- Not checked: a real update of an installed 1.0.0 from GitHub; the game test of the Whitelist filter; the Release pages by eye. Files touched: `history.md`, `docs/PLAN.md`. This commit is on local master, not pushed.
+
+---
+
 ## 2026-11-15 (4) - v1.0.1 (cont.): e2e of the installed exes, update group B fixed, update rehearsal 1.0.0 -> 1.0.1 (committed, no push / tag / release)
 
 - **e2e of the installed exes** (the installed v1.0.1, build 2026-11-14T21:38:31Z (Checker) / 21:21:31Z (Filter Generator)): `test:desktop` 49 / 49 (69 s). `test:checker` first run 123 / 131: all 8 failures were in `update.e2e.ts` group B.
