@@ -3,6 +3,10 @@
 > The Filter Generator page at https://foolshang.github.io/PoE-Filter-Generator/. The version shown in the page is `web-<version>`.
 > Newest entry on top. A web release is made by the same tag as the desktop programs (docs/DEPLOY.md).
 
+## web-1.0.2 - 2026-11-24
+
+- **Thread category (PoE1 3.30):** Threads are now a category of their own, apart from Fragment / Currency. Anyone who set a tier for the whole Fragment or Currency category must set the Thread category again; the default is A, as NeverSink has it.
+
 ## web-1.0.1 - 2026-11-14
 
 - **Categories with no item are hidden (Scarabs were removed in 3.30):** the Whitelist tab does not offer a category that has no name at all in the lists loaded for the game and league (judged from the data, not from a category name). When the hub or NeverSink could not be loaded nothing is hidden, and the category comes back by itself when the data has names again. A tier saved for a hidden category stays in the settings; Generate names the hidden categories in the Status.
