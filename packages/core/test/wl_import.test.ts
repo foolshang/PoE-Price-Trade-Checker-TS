@@ -343,13 +343,21 @@ async function scenarios(tmp: string): Promise<Record<string, any>> {
   return out;
 }
 
-/** Paths that depend on the temporary folder, and the program version, do not matter. */
+/**
+ * Paths that depend on the temporary folder, and the program version, do not matter. Neither does the Thread list id in the recorded
+ * lists (wl_lists_poe1): the list is new in this program (the golden is the original's, which has none) and the golden holds no such id.
+ */
 function normalise(d: unknown, tmp: string): any {
   const text = JSON.stringify(d).replaceAll(JSON.stringify(tmp).slice(1, -1), "TMP");
-  return JSON.parse(text.replace(/ค่าฝังจากรุ่น [^)]+\)/g, "ค่าฝังจากรุ่น VER)"));
+  const dropThread = (v: any): any => Array.isArray(v) ? v.filter((x) => x !== "Thread").map(dropThread)
+    : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, dropThread(x)])) : v;
+  return dropThread(JSON.parse(text.replace(/ค่าฝังจากรุ่น [^)]+\)/g, "ค่าฝังจากรุ่น VER)")));
 }
 
 describe("opening files says and does what it did before the messages moved to Python", () => {
+  it("golden_open_messages.json holds no Thread list (see normalise)", () => {
+    expect(JSON.stringify(GOLDEN)).not.toContain('"Thread"');
+  });
   it("matches golden_open_messages.json", async () => {
     const tmp = tmpDir();
     const got = normalise(await scenarios(tmp), tmp);

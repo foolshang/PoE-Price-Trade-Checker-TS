@@ -22,6 +22,24 @@ afterAll(() => {
   if (WRITE) writeFileSync(RETIRED_FILE, JSON.stringify(NEW_RETIRED, null, 1) + String.fromCharCode(10), "utf-8");
 });
 
+/**
+ * The Thread list (poe1, packages/core/src/filter_whitelist.ts NAME_RULE_CATEGORIES) is new in the TypeScript program: the original has
+ * no such list, so its golden never mentions one. The fixtures' NeverSink predates 3.30 and holds no Thread name, so the list is always
+ * empty here and is only ADDED to what the tab offers / records (a list id, a [id, label] pair, a per-list report entry). Taking exactly
+ * those additions out of the result must give the original's answer again; any other difference still fails. The golden is checked to
+ * hold no such addition itself (see the "golden has no Thread list" test) so this cannot hide a real one.
+ */
+const THREAD = "Thread";
+function dropThreadList(v: any): any {
+  if (Array.isArray(v)) {
+    return v.filter((x) => x !== THREAD && !(Array.isArray(x) && x[0] === THREAD && x[1] === THREAD)).map(dropThreadList);
+  }
+  if (v && typeof v === "object") {
+    return Object.fromEntries(Object.entries(v).filter(([k]) => k !== THREAD).map(([k, x]) => [k, dropThreadList(x)]));
+  }
+  return v;
+}
+
 const CASES = path.join(ROOT, "tests", "parity", "cases");
 const GOLDEN = path.join(ROOT, "tests", "parity", "golden");
 const CACHE = path.join(ROOT, ".parity-cache", "texts");
@@ -55,12 +73,15 @@ for (const file of readdirSync(CASES).filter((f) => f.endsWith(".json")).sort())
   const cases: Case[] = JSON.parse(readFileSync(path.join(CASES, file), "utf-8"));
   const golden: Record<string, any> = JSON.parse(readFileSync(path.join(GOLDEN, file), "utf-8"));
   describe(`parity ${group}`, () => {
+    it("golden has no Thread list (the original has none: see dropThreadList)", () => {
+      expect(JSON.stringify(golden)).not.toMatch(/"Thread"/);
+    });
     it("has a golden for every case", () => {
       expect(cases.map((c) => c.id).sort()).toEqual(Object.keys(golden).sort());
     });
     it.each(cases.map((c) => [c.id, c] as const))("%s", async (_id, c) => {
       Sink.texts = new Map();
-      const out = plain(await runCase(c));
+      const out = dropThreadList(plain(await runCase(c)));
       const want = golden[c.id];
       try {
         expect(out).toEqual(want);
