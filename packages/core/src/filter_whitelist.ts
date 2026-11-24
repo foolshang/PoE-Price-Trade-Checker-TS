@@ -37,7 +37,19 @@ export const NAMED_CATEGORIES: Record<string, [string, string[]][]> = {
     ["Relic", ["artefact->sanctifiedrelics"]]],
   poe2: [["Relic", ["relics"]]],
 };
-export const HUB_EXCLUDED = ["UncutGem", "SkillGem", "BaseType", "ClusterJewel", "Map", "PrecursorTablet"];
+/**
+ * Name lists picked by the item's name, not by NeverSink's `$type`: the names sit in the fragment / currency blocks next to other
+ * items, so no type prefix can pick them. The name wins over the hub category and the block type (a name sits in one list only).
+ * A list is offered only for a game that has one (poe2 has no Threads), and hidden like the NAMED_CATEGORIES when it ends up empty.
+ */
+export const THREAD_CATEGORY = "Thread";
+export const NAME_RULE_CATEGORIES: Record<string, [string, RegExp][]> = {
+  poe1: [[THREAD_CATEGORY, /^.+ Thread$/]],
+};
+export const nameRuleCategory = (game: string, name: string): string | null =>
+  (NAME_RULE_CATEGORIES[game] ?? []).find(([, rx]) => rx.test(name))?.[0] ?? null;
+export const nameRuleIds = (game: string): string[] => (NAME_RULE_CATEGORIES[game] ?? []).map(([c]) => c);
+export const HUB_EXCLUDED =["UncutGem", "SkillGem", "BaseType", "ClusterJewel", "Map", "PrecursorTablet"];
 
 export const GEAR_CATEGORY = "Gear";
 export const GEAR_PREFIX = "gear:";
@@ -474,6 +486,10 @@ export function universe(game: string, hubData: any, baseText: string): Map<stri
     if (!out.has(n)) out.set(n, cat !== null && wanted.has(cat) ? cat : OTHER_CATEGORY);
   }
   for (const [n, cat] of namedCategories(game, baseText)) if (!out.has(n)) out.set(n, cat);
+  for (const n of out.keys()) {
+    const cat = nameRuleCategory(game, n);
+    if (cat) out.set(n, cat);
+  }
   return out;
 }
 

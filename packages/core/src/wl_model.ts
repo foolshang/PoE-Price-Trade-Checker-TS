@@ -418,7 +418,7 @@ export class WlModel {
     for (const _ of filterGen.iterHubItems(this.hub || {})) { hubItems++; break; }
     if (!hubItems) return [];
     const have = new Set(this._names.values());
-    const nameCats = [...(filterGen.WHITELIST_CATEGORIES[this.game] ?? []), ...(w.NAMED_CATEGORIES[this.game] ?? []).map(([c]) => c), w.OTHER_CATEGORY];
+    const nameCats = [...(filterGen.WHITELIST_CATEGORIES[this.game] ?? []), ...(w.NAMED_CATEGORIES[this.game] ?? []).map(([c]) => c), ...w.nameRuleIds(this.game), w.OTHER_CATEGORY];
     return nameCats.filter((c) => !have.has(c));
   }
 
@@ -432,6 +432,7 @@ export class WlModel {
   allCategories(): [string, string][] {
     const out: [string, string][] = (filterGen.WHITELIST_CATEGORIES[this.game] ?? []).map((c) => [c, c]);
     for (const [c] of w.NAMED_CATEGORIES[this.game] ?? []) out.push([c, c]); // Runegraft, Vial, Corpse ...
+    for (const c of w.nameRuleIds(this.game)) out.push([c, c]); // Thread (poe1)
     out.push([w.OTHER_CATEGORY, "อื่นๆ (NeverSink จัด tier ให้)"]);
     out.push([UNIQUE, "Unique"]);
     if (this.game === "poe2") out.push([TABLET_CATEGORY, "Tablet"]);
