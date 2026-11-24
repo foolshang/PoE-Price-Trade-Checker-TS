@@ -67,6 +67,8 @@ async function run(game, cfg, mode) {
 const embedded = (t) => {
   const e = wlEmbed.extract(lf(t));
   delete e.app;
+  // the Thread list (poe1) is new in this program: the original's golden never records it (intended difference, history.md 2026-11-24)
+  for (const k of Object.keys(e.cfg)) if (Array.isArray(e.cfg[k])) e.cfg[k] = e.cfg[k].filter((x) => x !== "Thread");
   for (const k of Object.keys(e.cfg)) {
     if (k.startsWith("whitelist_custom_")) e.cfg[k] = e.cfg[k].map((x) => ({ ...x, rarities: [...x.rarities].sort() }));
   }
@@ -102,7 +104,10 @@ describe("B) the core, through the whole page", () => {
       const got = await run(game, cfg, "whitelist");
       // the page merges its own tab values (names, strictness) into the saved settings; the core gets what the page sent
       const saved = c.args.cfg;
-      const asPage = { ...saved, ...WlModel.fromConfig(structuredClone(saved), game).toConfig({}) }; // the page merges its model's settings
+      // the page merges its model's settings; its model has the lists loaded, so the lists it records (wl_lists_*) are the ones of the data
+      const pageModel = WlModel.fromConfig(structuredClone(saved), game);
+      pageModel.setData(fixture(`fx:hub_${game}`), fixture(`fx:ns_${game}_s2`), fixture(`fx:names_${game}`));
+      const asPage = { ...saved, ...pageModel.toConfig({}) };
       const res = await filterCore.buildFilterText(asPage, game, {
         hubData: fixture(`fx:hub_${game}`), baseText: fixture(`fx:ns_${game}_s2`), extraNames: fixture(`fx:names_${game}`), appVersion: APP, log: () => {},
         copySoundsFn: (m) => Object.fromEntries(Object.entries(m).filter(([, v]) => v).map(([k, v]) => [k, filterCore.safeSoundName(v.split(/[\\/]/).pop())[0]])),
