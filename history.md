@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-11-24 (2) - v1.0.2 prepared (Thread category): tests, CHANGELOG, version, both apps built and installed (committed, no push / tag / release)
+
+- **Decisions by Winai:** Thread is its own category, no tier inherited from Fragment / Currency (NeverSink's A until the player sets Thread); the golden difference is intended; Threaded Delirium Orb, Maven's Chisel of Threads, Cryptic Astrolabe stay where they are.
+- **Tests:** `parity:check` (Python original vs the committed golden): ok, 5557 cases (this checks the golden, not the TS code); TS vs golden is `tests/parity` in `npm test`, 5712 tests incl. the Thread-stripping comparison. `npm test` 6470 passed / 3 skipped (the opt-in real-file test), typecheck, lint clean. `test:ui` 150 / 150. `test:e2e` 39 / 39 after two test fixes (`tests/web/parity.e2e.ts`: the embedded settings are compared without the Thread list id; the core side's model now has its lists loaded like the page's). New opt-in `wl_thread_real.test.ts` (`THREAD_REAL_DIR`; 3 tests) with the real NeverSink 8.21.1 (PoE1), NeverSink PoE2 `main` (version 0.10.4a) and live hub files: PoE1 Thread category has the 11 names, tier S -> BaseType block holds them all and every name exists in NeverSink or the hub, saved as `wl_cat_tier_poe1.Thread`; an old config with Fragment = D / Currency = S: Threads are A, Fragment / Currency rows keep D / S and hold no Thread; PoE2: no Thread category, a saved Thread key is ignored, Generate works. `web:local` served the page (HTTP 200); a click-through of the live page was not completed (the script failed on a disabled dropdown), so the dropdown on real data was not seen in a browser.
+- **Release prep:** CHANGELOG 1.0.2 (checker, filtergen, web-1.0.2), root version 1.0.2. Config backup before closing the old programs: `D:\Projectsackup_config_20261124_223051` (both config folders; sha256 of both `config.json` equal before / after). Built with `desktop:swap` and `checker:swap`: titles `PoE1 & PoE2 Filter Generator v1.0.2` and `PoE Price & Trade Checker v1.0.2`; logs show v1.0.2 with build 2026-11-24T15:31:06Z (Filter Generator) and 2026-11-24T15:43:06Z (Checker). `node tools/check-release.mjs v1.0.2`: all good.
+- Not done: `test:desktop` / `test:checker` (stop point, waits for Winai), the update rehearsal 1.0.1 -> 1.0.2, the game test, push / tag / release.
+
+---
+
 ## 2026-11-24 (1) - Thread category on the Whitelist tab (PoE1 3.30), local commit only (no push / tag / release / version bump / build)
 
 - **State checked first:** branch master, clean; last commit 7eec9c3; tags v1.0.0, v1.0.1 (both on origin); v1.0.1 released; root `package.json` 1.0.1.

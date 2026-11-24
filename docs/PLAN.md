@@ -149,9 +149,13 @@ starts (the Checker's filter page reuses phase 2-3 output).
 
 League choice on the filter page (all three programs), hub schema guards, `planFetch` removed, tier "no base" message, Hardcore reads the item lists of the softcore main league (no hardcore file for the lists), CHANGELOG 1.0.1, installers built. Done: e2e of the installed exes (`test:desktop` 49 / 49, `test:checker` 132 / 132 after the update group B fix), update rehearsal 1.0.0 -> 1.0.1 with a local feed (both programs). Released: tag v1.0.1 on 7ca3ef2, CI green (build, web, publish), both Releases are Latest. Open: Winai's test in the game (Whitelist filter), a real update of an installed 1.0.0.
 
+### v1.0.2 (prepared 2026-11-24)
+
+Thread category (PoE1). **1.0.2 prepared, waiting for the e2e of the exes / dry run / tag.** Done: unit, parity, ui, e2e web, real-file test, CHANGELOG, version, both apps built and installed, check-release ok. Open: `test:desktop`, `test:checker`, update rehearsal 1.0.1 -> 1.0.2, Winai's game test, tag when Winai says.
+
 ### After the release (not started)
 
-- **Category "Thread" (PoE1): done on local master (not pushed, not released, version not bumped).** Names: the 10 `X Thread` + `Frayed Thread` from NeverSink; the hub and GGG add none; PoE2 has none. Details and the parity decision: history.md 2026-11-24 (1). Open: run `test:ui` / the desktop tests, Winai decides the Fragment / Currency category-tier impact, then include it in the next release.
+- **Category "Thread" (PoE1): done, in v1.0.2.** See history.md 2026-11-24 (1) and (2).
 
 - **F4: league-age view and whole-league totals.** Views by league age (days 1-21 / 22-60 / 61+) and the cumulative figures of the whole league. The data exists in the hub's
   `archive/*.skills.json`, but those files are big (PoE2: about 18 MB gzip, over 120 MB unpacked). To use them the hub must first publish a small summary file; ask the hub for it before any work here.
