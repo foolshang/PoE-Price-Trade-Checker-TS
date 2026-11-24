@@ -151,7 +151,7 @@ League choice on the filter page (all three programs), hub schema guards, `planF
 
 ### After the release (not started)
 
-- **Category "Thread" (PoE1).** 3.30 replaced the Scarabs with Threads. Check which names the hub, NeverSink and GGG's trade data give for them, then add the category to the Whitelist (a name only GGG has is NOT enough: GGG still lists the removed Scarab names, and the game rejects a BaseType it does not know).
+- **Category "Thread" (PoE1): done on local master (not pushed, not released, version not bumped).** Names: the 10 `X Thread` + `Frayed Thread` from NeverSink; the hub and GGG add none; PoE2 has none. Details and the parity decision: history.md 2026-11-24 (1). Open: run `test:ui` / the desktop tests, Winai decides the Fragment / Currency category-tier impact, then include it in the next release.
 
 - **F4: league-age view and whole-league totals.** Views by league age (days 1-21 / 22-60 / 61+) and the cumulative figures of the whole league. The data exists in the hub's
   `archive/*.skills.json`, but those files are big (PoE2: about 18 MB gzip, over 120 MB unpacked). To use them the hub must first publish a small summary file; ask the hub for it before any work here.
