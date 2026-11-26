@@ -21,9 +21,12 @@ const db = new ModDatabase(PROFILES.poe2, { fs: null as never, http: null as nev
 db.buildIndex(JSON.parse(gunzipSync(fs.readFileSync(path.join(FIX, "gstats_poe2.json.gz"))).toString("utf-8")));
 db.setAliases(JSON.parse(fs.readFileSync(path.join(RES, "rendering_aliases_poe2.json"), "utf-8")), "bundled");
 
-/** the mods the stat table (GGG, 2026-10-19) has no entry for: real mod lines, shown as "?" - never guessed */
+/**
+ * the mods the stat table (GGG, 2026-10-19) has no entry for: real mod lines, shown as "?" - never guessed.
+ * (BowThreeAugments "Bow Attacks fire an additional Arrow" left this list with the aliases of 2026-11-23: the hub's file has an alias with
+ * implied value 1 for exactly that text, so it now resolves.)
+ */
 const NO_ID: Record<string, string[]> = {
-  "BowThreeAugments": ["Bow Attacks fire an additional Arrow"], // the table has "Bow Attacks fire # additional Arrows" (a value of 1 is written "an")
   "HighDamageRareItem": ["Loads 2 additional bolts"], // the table has "Loads an additional bolt" only
   "RareMap": ["+26(26-30)% to Monster Critical Damage Bonus"],
   "TwoLineOneImplicitItem": ["Adds a Mirror of Delirium to a Map", "17 uses remaining"],
