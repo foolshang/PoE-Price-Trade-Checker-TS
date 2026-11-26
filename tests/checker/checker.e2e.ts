@@ -3,10 +3,10 @@
  * The Checker in a real Electron, with a fake internet and a throw-away LOCALAPPDATA:
  *  - F5 end to end with REAL key presses: a text box holding the item is in front, F5 is pressed, the program sends Ctrl+C to it, reads the
  *    clipboard, shows the popup; the url it opens equals the one the ORIGINAL (python) makes for the same item and the same ticks
- *  - F4 skill reference, leagues (main / hardcore / events, prefer_hardcore), config import (the original's files untouched),
+ *  - leagues (main / hardcore / events, prefer_hardcore), config import (the original's files untouched),
  *    hotkey conflicts (the original program running), the security of the three windows, single instance.
  * Runs the build output under the electron of node_modules; with PFG_CHECKER_EXE=<installed exe> the installed program.
- * NOTE: these tests take the keyboard focus for a moment (the text box comes to the front, F4 / F5 are pressed).
+ * NOTE: these tests take the keyboard focus for a moment (the text box comes to the front, F5 is pressed).
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -115,7 +115,8 @@ describe("A) start-up", () => {
     const lines = (await logText(page)).split("\n");
     expect(lines[0]).toBe(`PoE Price & Trade Checker v${ver} — config: ${sbx.checkerDir}`);
     expect(await page.locator("#ver").innerText()).toContain(ver);
-    for (const k of ["F4", "F5", "Ctrl+Alt+Q"]) expect(await app.evaluate(({ globalShortcut }, key) => globalShortcut.isRegistered(key), k)).toBe(true);
+    for (const k of ["F5", "Ctrl+Alt+Q"]) expect(await app.evaluate(({ globalShortcut }, key) => globalShortcut.isRegistered(key), k)).toBe(true);
+    expect(await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered("F4"))).toBe(false); // (the F4 skill reference is gone)
     expect(fs.readFileSync(path.join(sbx.checkerDir, "last_run.txt"), "utf-8").startsWith(`v${ver}\n`)).toBe(true);
     expect(fs.readFileSync(path.join(sbx.checkerDir, "log.txt"), "utf-8")).toContain(`PoE Price & Trade Checker v${ver} started`);
     expect(page.errors).toEqual([]);
@@ -347,66 +348,6 @@ function hexToRgb(h) {
   return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
 }
 
-describe("D) F4 skill reference", () => {
-  const SKILLS = (g) => data.checker[g].skills;
-  it("opens by F4, finds a skill, shows brackets, mods per slot and passives from the hub data", async () => {
-    const sbx = sandbox();
-    const { app } = await start(sbx, { game: "poe1" });
-    await pressKey("F4");
-    const w = await windowWith(app, "skillref.html");
-    await w.waitForSelector("#skill-input");
-    expect(await w.locator("#unavailable").count()).toBe(0);
-    await w.fill("#skill-input", "winter");
-    await w.waitForSelector("#suggest li");
-    const first = await w.locator("#suggest li").first().innerText();
-    expect(first.startsWith("Winter Orb")).toBe(true);
-    await w.keyboard.press("Enter");
-    await w.waitForSelector("#brackets button");
-    const fx = SKILLS("poe1");
-    const meta = fx.index.skills.find((s) => s.skill === "Winter Orb");
-    const file = fx.files[meta.path];
-    const brackets = Object.keys(file.mods);
-    const shown = await w.locator("#brackets button").allInnerTexts();
-    for (const b of brackets) expect(shown).toContain(b);
-    const defaultBracket = shown.includes("90-100") ? "90-100" : shown[shown.length - 1];
-    expect(await w.locator("#brackets button[aria-pressed=true]").innerText()).toBe(defaultBracket);
-    const slots = Object.keys(file.mods[defaultBracket] ?? {}).sort();
-    if (slots.length) {
-      expect(await w.locator("#slot-tabs button").allInnerTexts()).toEqual(slots.map((s) => s.charAt(0).toUpperCase() + s.slice(1)));
-      expect(await w.locator("#mods .s-mod").count()).toBe(file.mods[defaultBracket][slots[0]].length);
-    }
-    const pop = meta.populations?.[defaultBracket];
-    if (pop !== undefined) expect(await w.locator("#population").innerText()).toContain(`${pop} คน`);
-    await pressIn(w, "Escape");
-    await wait(400);
-    expect(app.windows().some((x) => x.url().includes("skillref.html"))).toBe(false);
-  }, 180000);
-
-  it("a name nobody has: says so; Esc closes", async () => {
-    const sbx = sandbox();
-    const { app } = await start(sbx, { game: "poe2" });
-    await pressKey("F4");
-    const w = await windowWith(app, "skillref.html");
-    await w.fill("#skill-input", "zzzzqqq");
-    await w.keyboard.press("Enter");
-    await w.waitForFunction(() => /ไม่พบสกิลชื่อ "zzzzqqq"/.test(document.querySelector("#table-label").innerText));
-  }, 120000);
-
-  it("the hub down: the window says the data could not be loaded", async () => {
-    const sbx = sandbox();
-    const inet = await fakeInternet(data);
-    inet.state.realItems = true;
-    const { app, page } = await start(sbx, { game: "poe2", inet });
-    inet.state.hubDown = true;
-    await pressKey("F4");
-    const w = await windowWith(app, "skillref.html");
-    await w.waitForSelector("#unavailable", { timeout: 20000 });
-    expect(await w.locator("#skill-input").count()).toBe(1);
-    void page;
-    inet.close(); // (not awaited: the program keeps its connection open until it closes)
-  }, 120000);
-});
-
 describe("E) the original's config is read once, its files are never written", () => {
   it("takes game / league / hotkeys, drops the price-mode keys, leaves PoePriceTrade byte-identical", async () => {
     const sbx = sandbox();
@@ -431,13 +372,12 @@ describe("E) the original's config is read once, its files are never written", (
     // auto_league false keeps the saved league only when GGG's list still has it; "Allflame" ended long ago, so it is replaced by the main league (said in the Status)
     expect(await leagueOf(page)).toBe("Covens");
     expect(await logText(page)).toContain('league "Allflame" ไม่อยู่ในรายชื่อของ GGG แล้ว');
-    expect(await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered("F4"))).toBe(true); // the old F9 became F4
     await wait(800);
     await app.close();
     opened.length = 0;
     const mine = JSON.parse(fs.readFileSync(path.join(sbx.checkerDir, "config.json"), "utf-8"));
     for (const k of ["f4_mode", "overlay_opacity", "price_offset_px", "match_threshold", "currency_unit", "junk_key"]) expect(mine[k]).toBeUndefined();
-    expect(mine.hotkey_scan).toBe("F4");
+    expect(mine.hotkey_scan).toBeUndefined(); // (the original's F4 / F9 key of the skill reference: read, not kept)
     expect(mine).toMatchObject({ close_action: "exit", log_level: "DEBUG", hotkey_quit: "Ctrl+Alt+W", prefer_hardcore: true, auto_league: false, league: "Allflame" });
     expect(mine.filter_gen).toMatchObject({ strictness_poe1: 3, auto_regen_neversink: true, game_dir_poe1: "D:\games\poe1 filters" });
     expect(sha(fs.readFileSync(oldCfg))).toBe(before.cfg);
@@ -447,7 +387,7 @@ describe("E) the original's config is read once, its files are never written", (
 });
 
 describe("F) hotkeys taken by another program", () => {
-  it("the original program running: F4 and F5 are named in the log with what to do", async () => {
+  it("the original program running: F5 is named in the log with what to do", async () => {
     expect(fs.existsSync(OLD_EXE)).toBe(true);
     const oldSbx = sandbox();
     const oldProc = spawn(OLD_EXE, [], { env: { ...process.env, LOCALAPPDATA: oldSbx.local }, stdio: "ignore" });
@@ -456,7 +396,7 @@ describe("F) hotkeys taken by another program", () => {
     const sbx = sandbox();
     const { app, page } = await start(sbx, { game: "poe2", waitLeagues: false });
     const log = await logText(page);
-    for (const key of ["F4", "F5"]) expect(log).toContain(`ปุ่ม ${key} (`); // (the original does not hold Ctrl+Alt+Q in practice: RegisterHotKey of it succeeds beside the running original)
+    for (const key of ["F5"]) expect(log).toContain(`ปุ่ม ${key} (`); // (the original does not hold Ctrl+Alt+Q in practice: RegisterHotKey of it succeeds beside the running original)
     expect(log).toContain("ปิดโปรแกรมนั้น");
     expect(log).toContain("ถูกโปรแกรมอื่นจองอยู่");
     expect(await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered("F5"))).toBe(false);
@@ -475,21 +415,13 @@ describe("G) what the windows can and cannot do", () => {
   it("each window has only its own bridge, no node, a strict CSP, no way to navigate away", async () => {
     const sbx = sandbox();
     const { app, page } = await start(sbx, { game: "poe2" });
-    const m = await page.evaluate(() => ({ keys: Object.keys(window.checker).sort(), others: [typeof window.picker, typeof window.skillRef], node: [typeof require, typeof process, typeof window.electron] }));
+    const m = await page.evaluate(() => ({ keys: Object.keys(window.checker).sort(), others: [typeof window.picker], node: [typeof require, typeof process, typeof window.electron] }));
     expect(m.keys).toEqual(["init", "onDetails", "onGame", "onHotkeys", "onLeagues", "onLog", "openFilter", "openSettings", "refreshLeagues", "setGame", "setLeague"]);
-    expect(m.others).toEqual(["undefined", "undefined"]);
+    expect(m.others).toEqual(["undefined"]);
     expect(m.node).toEqual(["undefined", "undefined", "undefined"]);
     const blocked = await page.evaluate(() => fetch("https://example.com/").then(() => "fetched", () => "blocked"));
     expect(blocked).toBe("blocked");
     expect(await page.evaluate(() => document.querySelector("meta[http-equiv='Content-Security-Policy']").content)).toContain("default-src 'none'");
-
-    await pressKey("F4");
-    const w = await windowWith(app, "skillref.html");
-    const s = await w.evaluate(() => ({ keys: Object.keys(window.skillRef).sort(), others: [typeof window.checker, typeof window.picker], node: [typeof require, typeof process] }));
-    expect(s.keys).toEqual(["close", "init", "ready", "resize", "search", "select"]);
-    expect(s.others).toEqual(["undefined", "undefined"]);
-    expect(s.node).toEqual(["undefined", "undefined"]);
-    await pressIn(w, "Escape");
 
     const prefs = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((x) => {
       const p = x.webContents.getLastWebPreferences();
@@ -504,7 +436,7 @@ describe("G) what the windows can and cannot do", () => {
     const pk = await f5(app, "poe2_rare_gloves");
     const keys = await pk.evaluate(() => Object.keys(window.picker).sort());
     expect(keys).toEqual(["cancel", "onInit", "ready", "search"]);
-    expect(await pk.evaluate(() => [typeof window.checker, typeof window.skillRef])).toEqual(["undefined", "undefined"]);
+    expect(await pk.evaluate(() => [typeof window.checker])).toEqual(["undefined"]);
     await pressIn(pk, "Escape");
     void page;
   }, 180000);
@@ -558,7 +490,7 @@ async function copyRun({ game, ini, cfg, item = "poe1_rare_noheader", hotkey }) 
   return { sbx, app, page, box };
 }
 
-describe("J) a held F5, and F5 / F4 only with a game in front", () => {
+describe("J) a held F5, and F5 only with a game in front", () => {
   const keyLines = (sbx) => fs.readFileSync(path.join(sbx.checkerDir, "log.txt"), "utf-8").split(String.fromCharCode(10)).filter((l) => l.includes("F5 keys:"));
 
   it("F5 held down (the key-down comes again and again) runs once; let go and pressed again, it runs again", async () => {
@@ -601,10 +533,8 @@ describe("J) a held F5, and F5 / F4 only with a game in front", () => {
     extra.push(() => box.close());
     await pressKey("F5");
     await statusHas(page, /กด F5 ในเกม \(ตอนนี้หน้าต่างหน้าสุดคือ PFG-TEST-BOX-NOGAME\)/);
-    await pressKey("F4");
-    await statusHas(page, /กด F4 ในเกม \(ตอนนี้หน้าต่างหน้าสุดคือ PFG-TEST-BOX-NOGAME\)/);
     await wait(500);
-    expect(box.keys().filter((e) => e.vk !== 0x74 && e.vk !== 0x73)).toEqual([]); // not Ctrl, not Alt, not C - nothing but the player's own F4 / F5
+    expect(box.keys().filter((e) => e.vk !== 0x74)).toEqual([]); // not Ctrl, not Alt, not C - nothing but the player's own F5
     expect(keyLines(sbx)).toEqual([]);
     expect(fs.readFileSync(path.join(sbx.checkerDir, "log.txt"), "utf-8")).toMatch(/F5 ignored: the window in front is not a Path of Exile client/);
   }, 180000);
@@ -919,26 +849,6 @@ describe("N) closing the popup gives the keyboard back to the game, not to the C
     const { mainEvents, seen } = await watch.done();
     expect(mainEvents).toEqual([]); // the main window never came to the front
     expect([...seen.keys()]).not.toContain("เลือก mod" + "x");
-    expect(foregroundTitle()).toBe(title);
-  }, 180000);
-});
-
-describe("O) the F4 window gives the keyboard back to the game too", () => {
-  it("closed like the player does (the X / Alt+F4)", async () => {
-    const { app } = await start(sandbox(), { game: "poe1" });
-    const title = "PFG-TEST-BOX-F4";
-    const box = await openTextBox(path.join(ITEMS, "poe1_rare_body.txt"), title);
-    extra.push(() => box.close());
-    await wait(500);
-    const watch = await watchWindows(app);
-    await pressKey("F4");
-    const w = await windowWith(app, "skillref.html");
-    await w.waitForSelector("#q, input", { timeout: 20000 });
-    await wait(500);
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes("skillref.html")).close());
-    await wait(1500);
-    const { mainEvents } = await watch.done();
-    expect(mainEvents).toEqual([]);
     expect(foregroundTitle()).toBe(title);
   }, 180000);
 });

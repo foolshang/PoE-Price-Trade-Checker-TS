@@ -21,8 +21,8 @@ describe("config merge (the original's rules)", () => {
   it("a non-dict filter_gen replaces the default (like Python)", () => {
     expect(mergeSaved({ filter_gen: 5 }).filter_gen).toBe(5);
   });
-  it("F9 becomes F4", () => {
-    expect(mergeSaved({ hotkey_scan: "F9" }).hotkey_scan).toBe("F4");
+  it("the retired F4 hotkey of the original (hotkey_scan) is not a key of the settings any more", () => {
+    expect("hotkey_scan" in mergeSaved({ hotkey_scan: "F9" })).toBe(false);
   });
 });
 
@@ -111,8 +111,7 @@ describe("the Checker's keys", () => {
     const { CHECKER_DEFAULTS } = await import("../src/config.ts");
     const m = mergeSaved({ game_version: "poe1", f4_mode: "price", overlay_opacity: 0.5, currency_unit: "chaos", hotkey_scan: "F9" }, CHECKER_DEFAULTS);
     expect(m.game_version).toBe("poe1");
-    expect(m.hotkey_scan).toBe("F4");
-    for (const k of ["f4_mode", "overlay_opacity", "currency_unit", "match_threshold"]) expect(k in m).toBe(false);
+    for (const k of ["f4_mode", "overlay_opacity", "currency_unit", "match_threshold", "hotkey_scan"]) expect(k in m).toBe(false); // (F4 skill reference is gone: its key is read and dropped)
     expect(m.f5_mod_picker).toBe(true);
   });
 });

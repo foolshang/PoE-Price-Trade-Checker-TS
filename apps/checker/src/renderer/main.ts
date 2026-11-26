@@ -53,7 +53,7 @@ async function main(): Promise<void> {
       for (const b of gameBtns) b.setAttribute("aria-pressed", String(b.dataset.game === g));
       api.setGame(g);
     } }, g === "poe1" ? "PoE 1" : "PoE 2"));
-  const legendText = (hk: Hotkeys): string => `${hk.scan} Skill Reference  |  ${hk.trade} Trade browser  |  ${hk.settings} Settings  |  ${hk.quit} Quit`;
+  const legendText = (hk: Hotkeys): string => `${hk.trade} Trade browser  |  ${hk.settings} Settings  |  ${hk.quit} Quit`;
   let newer: { version?: string; notes?: string } | null = null;
   const about = h("button", { type: "button", id: "btn-about", class: "secondary",
     onclick: () => void openAbout({ name: "PoE Price & Trade Checker", version: init.version, changelog, repoUrl: REPO_URL, newer: async () => newer }) }, "About");

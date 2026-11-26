@@ -6,16 +6,13 @@ import { gunzipSync } from "node:zlib";
 import * as core from "../../packages/core/src/index.ts";
 import { FIX } from "./runner.ts";
 
-const { py, pyextra, difflib, itemParser, baseDb, modDb, metaDb, modBadge, tradeUrl, skillRef, f5, league: leagueMod, profiles, models } = core;
-const { HubClient } = core.hubClient;
-const { HttpError } = core;
+const { py, pyextra, difflib, itemParser, baseDb, modDb, metaDb, modBadge, tradeUrl, f5, profiles, models } = core;
 
 const snapCache = new Map<string, any>();
 const snap = (name: string): any => {
   if (!snapCache.has(name)) snapCache.set(name, JSON.parse(gunzipSync(readFileSync(path.join(FIX, name))).toString("utf-8")));
   return snapCache.get(name);
 };
-const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
 
 export function itemText(ref: string): string {
   if (!ref.startsWith("it:")) throw new Error(`bad item ref ${ref}`);
@@ -80,47 +77,6 @@ const jsonable = (x: any): any => {
   fix(out);
   return out;
 };
-
-// ------------------------------------------------------------------------------------------------ skills / leagues over a fake hub
-
-function fakeHub(files: Record<string, any>): InstanceType<typeof HubClient> {
-  const http = {
-    getText: async (url: string): Promise<string> => {
-      const p = url.replace(core.hubClient.HUB_BASE_URL + "/", "");
-      if (p in files && files[p] !== undefined) return JSON.stringify(files[p]);
-      throw new HttpError(404, url);
-    },
-  };
-  return new HubClient(http);
-}
-const skillHub = (g: string, fx: any) => fakeHub({
-  [`${g}/skills/index.json`]: fx.index, [`${g}/skills/dictionary.json`]: fx.dictionary, [`${g}/passives/latest.json`]: fx.passives, ...fx.files,
-});
-async function skillDb(g: string, fx: any = snap(`hub_skills_${g}.json.gz`)): Promise<InstanceType<typeof skillRef.SkillRefDB>> {
-  const db = new skillRef.SkillRefDB(g, skillHub(g, fx));
-  await db.load();
-  return db;
-}
-const skillMemo = new Map<string, Promise<any>>();
-const skillOf = (g: string) => {
-  if (!skillMemo.has(g)) skillMemo.set(g, skillDb(g));
-  return skillMemo.get(g)!;
-};
-
-function leagueIndex(game: string, shape: string): any {
-  const ix = clone(snap(`hub_league_index_${game}.json.gz`));
-  if (shape === "no_hc") ix.hardcore = null;
-  else if (shape === "no_events") ix.events = [];
-  else if (shape === "no_main") ix.main = {};
-  else if (shape === "dup") ix.events = [...ix.events, { league: ix.main.league, path: "dup/path.json" }];
-  return ix;
-}
-async function leagueFiles(game: string, shape: string) {
-  const files: Record<string, any> = {};
-  if (shape === "down") files[`${game}/prices/latest.json`] = { schema_version: 2, league: "Fallback League" };
-  else if (shape !== "down_nolatest") files[`${game}/prices/index.json`] = leagueIndex(game, shape);
-  return fakeHub(files).getLeagueFiles(game);
-}
 
 // ------------------------------------------------------------------------------------------------ the F5 flow
 
@@ -196,32 +152,6 @@ export const ITEM_CALLS: Record<string, (...a: any[]) => any> = {
   },
   "mod_badge.resolve": (game, text, typ = null) => badgeOf(game).resolveStatId(text, typ, statsDb(game)),
   "mod_badge.fallback_arrow": (game, sid, slot, arch, values) => badgeOf(game).rollIndicatorFallback(sid, slot, arch, values),
-
-  "skill_ref.search": async (game, prefix) => (await skillOf(game)).searchSkills(prefix).map((s: any) => [s.skill_type, s.skill, s.facet_count]).slice(0, 40),
-  "skill_ref.count": async (game) => { const db = await skillOf(game); return [(db as any).skills.length, db.available()]; },
-  "skill_ref.meta": async (game, t, s) => (await skillOf(game)).skillMeta(t, s),
-  "skill_ref.mods": async (game, t, s) => (await skillOf(game)).modsForSkill(t, s),
-  "skill_ref.passives": async (game, t, s) => (await skillOf(game)).passivesForSkill(t, s),
-  "skill_ref.files": (game) => Object.keys(snap(`hub_skills_${game}.json.gz`).files).sort(py.cmpStr),
-  "skill_ref.schema": async (game, which) => {
-    const fx = clone(snap(`hub_skills_${game}.json.gz`));
-    fx[which].schema_version = 99;
-    const db = await skillDb(game, fx);
-    const first = Object.keys(fx.files)[0];
-    const skill = (db as any).skills.find((s: any) => s.path === first);
-    return {
-      n_skills: (db as any).skills.length, available: db.available(), dictionary: (db as any).dictionary.size, passive_keys: (db as any).passivesByKey.size,
-      mods: skill === undefined ? null : await db.modsForSkill(skill.skill_type, skill.skill),
-    };
-  },
-
-  "hub_client.get_league_files": (game, shape) => leagueFiles(game, shape),
-  "app.choose_league": async (game, shape, auto, preferHc, current) => {
-    const files = await leagueFiles(game, shape);
-    const r = leagueMod.chooseLeague(files, { autoPick: auto, preferHc, current });
-    const state: any = r.ok ? { values: r.leagues, picked: r.picked } : { loaded_cache: true };
-    return { files, league_paths: Object.entries(r.leaguePaths), state, logs: r.logs };
-  },
 
   "py.round": (x, n) => { const r = pyextra.pyRound(x, n); return r === 0 ? 0 : r; },
   "py.format_g": (x) => pyextra.pyFormatG(x),

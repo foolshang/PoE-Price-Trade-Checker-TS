@@ -7,7 +7,6 @@ import type { SettingsErrors, SettingsValues } from "../shared/api.ts";
 const api = window.settings!;
 
 const HOTKEYS: [keyof SettingsValues, string][] = [
-  ["hotkey_scan", "Skill Reference (F4):"],
   ["hotkey_trade", "Trade Browser (F5):"],
   ["hotkey_settings", "Settings:"],
   ["hotkey_quit", "Quit:"],
@@ -55,7 +54,7 @@ async function main(): Promise<void> {
     check("auto_game", "Switch PoE 1 / PoE 2 by itself to the game that is in front"),
     check("auto_update", "Automatic update: download a newer version in the background"),
     h("div", { class: "set-note full" }, "(never installed unless you choose it: \"update now\" or \"update when the program is closed\"; off = it only tells you and gives a \"check for updates\" button)"),
-    h("div", { class: "set-note full" }, "(F4 / F5 always use the game of the window they are pressed in; off = only the buttons / this setting choose)"),
+    h("div", { class: "set-note full" }, "(F5 always uses the game of the window it is pressed in; off = only the buttons / this setting choose)"),
     check("auto_league", "Auto-detect league on startup"),
     check("prefer_hardcore", "Prefer Hardcore league (HC)"),
     h("div", { class: "set-note full" }, "(League is selected in the main window)"),

@@ -21,7 +21,7 @@ export default defineConfig({
       externalizeDeps: bundleOurPackages,
       outDir: "out/preload",
       rollupOptions: {
-        input: { main: src("preload/main.ts"), picker: src("preload/picker.ts"), skill: src("preload/skill.ts"), settings: src("preload/settings.ts"), overlay: src("preload/overlay.ts"), filter: src("preload/filter.ts") },
+        input: { main: src("preload/main.ts"), picker: src("preload/picker.ts"), settings: src("preload/settings.ts"), overlay: src("preload/overlay.ts"), filter: src("preload/filter.ts") },
         output: { format: "cjs", entryFileNames: "[name].cjs" },
       },
     },
@@ -34,7 +34,7 @@ export default defineConfig({
     build: {
       outDir: path.resolve(import.meta.dirname, "out/renderer"),
       emptyOutDir: true,
-      rollupOptions: { input: { index: src("renderer/index.html"), picker: src("renderer/picker.html"), skillref: src("renderer/skillref.html"), settings: src("renderer/settings.html"), overlay: src("renderer/overlay.html"), filter: src("renderer/filter.html") } },
+      rollupOptions: { input: { index: src("renderer/index.html"), picker: src("renderer/picker.html"), settings: src("renderer/settings.html"), overlay: src("renderer/overlay.html"), filter: src("renderer/filter.html") } },
     },
   },
 });

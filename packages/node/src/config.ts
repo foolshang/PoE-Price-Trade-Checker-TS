@@ -16,7 +16,6 @@ export const DEFAULTS: Record<string, any> = {
   currency_unit: "auto",
   overlay_opacity: 0.85,
   price_offset_px: 2,
-  hotkey_scan: "F4",
   hotkey_trade: "F5",
   hotkey_settings: "F8",
   hotkey_quit: "Ctrl+Alt+Q",
@@ -44,7 +43,6 @@ export function mergeSaved(saved: unknown, defaults: Record<string, any> = DEFAU
       data[k] = isDict(def) && isDict(saved[k]) ? { ...def, ...saved[k] } : saved[k];
     }
   }
-  if (data.hotkey_scan === "F9") data.hotkey_scan = "F4"; // (the original's migration)
   return data;
 }
 
@@ -152,7 +150,6 @@ export const CHECKER_DEFAULTS: Record<string, any> = {
   league: "",
   prefer_hardcore: false,
   auto_league: true,
-  hotkey_scan: "F4",
   hotkey_trade: "F5",
   hotkey_settings: "F8",
   hotkey_quit: "Ctrl+Alt+Q",

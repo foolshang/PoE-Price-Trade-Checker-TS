@@ -39,7 +39,6 @@ export function fixtureData() {
     names,
     checker: Object.fromEntries(["poe1", "poe2"].map((g) => [g, {
       stats: statsPayload(JSON.parse(gz(`gstats_${g}.json.gz`))), items: gz(`gitems_${g}.json.gz`), meta: gz(`hub_meta_${g}.json.gz`),
-      skills: JSON.parse(gz(`hub_skills_${g}.json.gz`)),
     }])),
   };
 }
@@ -65,11 +64,6 @@ export async function fakeInternet(data = fixtureData(), { tag = "v-test" } = {}
         const c = data.checker[m[1]];
         const path = m[2];
         if (path === "meta/latest.json") return send(200, c.meta, "application/json");
-        if (path === "skills/index.json") return send(200, JSON.stringify(state.skillsIndex ?? c.skills.index), "application/json");
-        if (path === "skills/dictionary.json") return send(200, JSON.stringify(c.skills.dictionary), "application/json");
-        if (path === "passives/latest.json") return send(200, JSON.stringify(c.skills.passives), "application/json");
-        const file = c.skills.files[`${m[1]}/${path}`];
-        if (file) return send(200, JSON.stringify(file), "application/json");
       }
       return send(404, "not found");
     }

@@ -27,7 +27,6 @@ export * as renderingAliases from "./rendering_aliases.ts";
 export * as metaDb from "./meta_db.ts";
 export * as modBadge from "./mod_badge.ts";
 export * as tradeUrl from "./trade_url.ts";
-export * as skillRef from "./skill_ref.ts";
 export * as f5 from "./f5.ts";
 export * as league from "./league.ts";
 export * as gggLeagues from "./ggg_leagues.ts";

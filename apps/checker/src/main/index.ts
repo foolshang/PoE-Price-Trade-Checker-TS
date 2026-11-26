@@ -1,5 +1,5 @@
 /**
- * PoE Price & Trade Checker - the Electron main process (phase 4: F4 skill reference + F5 trade).
+ * PoE Price & Trade Checker - the Electron main process (F5 trade).
  *
  * Owns everything that touches the machine: hotkeys, the key press and the clipboard, the hub and GGG's trade data, the browser, the
  * config (%LOCALAPPDATA%\PoePriceTradeTS, imported once from the original's PoePriceTrade) and the windows. The windows show pages
@@ -11,7 +11,7 @@ import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { promises as fsp } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { baseDb, f5, gggLeagues, filterService, hubClient, itemLang, itemParser, metaDb, modBadge, modDb, neversinkSource, profiles, py, pyextra, skillRef, tradeUrl } from "@poe/core";
+import { baseDb, f5, gggLeagues, filterService, hubClient, itemLang, itemParser, metaDb, modBadge, modDb, neversinkSource, profiles, py, pyextra, tradeUrl } from "@poe/core";
 const { PyFloat } = py;
 type PyFloat = InstanceType<typeof PyFloat>;
 import type { HttpPort, models } from "@poe/core";
@@ -21,7 +21,7 @@ import { FilterHost } from "@poe/desktop/host";
 import { testEnv } from "@poe/desktop/test-env";
 import { ManagedUpdater } from "@poe/desktop/managed-updater";
 import { TrayIcon, dotIcon } from "@poe/desktop/tray";
-import type { Details, GameId, Hotkeys, MainInit, PickerFilter, SettingsErrors, SettingsInit, SettingsResult, SettingsValues, SkillDetail, Tag } from "../shared/api.ts";
+import type { Details, GameId, Hotkeys, MainInit, PickerFilter, SettingsErrors, SettingsInit, SettingsResult, SettingsValues, Tag } from "../shared/api.ts";
 import { checkHotkeys, copyChordHotkeys, hotkeyVk, parseHotkey } from "./hotkeys.ts";
 import { RepeatGuard } from "./hotkey_guard.ts";
 import type { ReservedHotkey } from "./hotkeys.ts";
@@ -86,7 +86,6 @@ let leagueKnown = false;
 let leagues: string[] = [];
 let mainWin: BrowserWindow | null = null;
 let pickerWin: BrowserWindow | null = null;
-let skillWin: BrowserWindow | null = null;
 let settingsWin: BrowserWindow | null = null;
 let filterWin: BrowserWindow | null = null; // the filter page the player sees
 let regenWin: BrowserWindow | null = null; // the same page, not shown: generates in the background (auto-regenerate, the tray's Generate Now)
@@ -219,7 +218,6 @@ function setGame(g: GameId, from: "main" | "settings" | "filter" | "auto" = "mai
   noLeague(); // the other game's league is not this game's: empty until its list has come
   saveSoon();
   closePicker("game switched");
-  closeSkill();
   if (from !== "main" && mainWin && !mainWin.isDestroyed() && ready) mainWin.webContents.send("main:game", g);
   if (from !== "filter" && filterWin && !filterWin.isDestroyed()) {
     const w = filterWin;
@@ -230,7 +228,7 @@ function setGame(g: GameId, from: "main" | "settings" | "filter" | "auto" = "mai
 
 // ---------------------------------------------------------------------------------------------- the game in front
 // The program follows the game that is in front (option auto_game, on by default): when a PoE1 / PoE2 window comes to the front the game
-// switches to it, and the key presses F4 / F5 use the game of the window they were pressed in. Polled once a second: one GetForegroundWindow
+// switches to it, and the F5 key press uses the game of the window they were pressed in. Polled once a second: one GetForegroundWindow
 // call; the window is looked at (class, program path, title) only when it is a different one than a second ago.
 const GAME_NAME: Record<GameId, string> = { poe1: "PoE 1", poe2: "PoE 2" };
 let lastFront: GameId | null = null; // the game that was in front the last time a game was in front
@@ -267,7 +265,7 @@ function followFront(front: GameId | null, why: string, force: boolean): void {
 }
 
 /**
- * F4 / F5 work only with a game (or this program's own window, e.g. the popup) in front. Anything else - a browser after the trade page
+ * F5 works only with a game (or this program's own window, e.g. the popup) in front. Anything else - a browser after the trade page
  * opened, a chat, an editor - gets NO key press from here (Ctrl+Alt+C could trigger something in that program) and a line in the Status.
  * true = refused.
  */
@@ -290,7 +288,7 @@ function frontIsNotAGame(key: string): boolean {
   }
 }
 
-/** F4 / F5: the game of the window the key was pressed in (a switch the poll has not made yet) */
+/** F5: the game of the window the key was pressed in (a switch the poll has not made yet) */
 function gameOfKeyPress(): void {
   if (!autoGameOn()) return;
   followFront(gameOfFront(true), "ตอนกดปุ่ม", true);
@@ -483,7 +481,7 @@ function createMainWindow(): void {
   void mainWin.loadURL("app://local/index.html");
 }
 
-/** a small always-on-top tool window (picker / skill reference): hidden until the page says how big it is */
+/** a small always-on-top tool window (the picker): hidden until the page says how big it is */
 function createToolWindow(title: string, preload: string, page: string): BrowserWindow {
   const win = new BrowserWindow({
     width: 480, height: 300, useContentSize: true, title, icon: iconPath(), backgroundColor: "#1c1c1c", show: false, resizable: false,
@@ -506,11 +504,11 @@ let pickerSession: PickerSession | null = null;
 /**
  * The window that has the keyboard focus (the game), unless it is one of ours. When a window that holds the focus is closed, Windows
  * hands the focus to ANOTHER window of the same program - the Checker's main window - which then jumps up over the game and goes away
- * again: the "window that flashes". So the focus is given back to the game before the popup / skill window is closed.
+ * again: the "window that flashes". So the focus is given back to the game before the popup is closed.
  */
 function foregroundToReturnTo(): bigint {
   const h = foregroundWindow();
-  const ours = [mainWin, pickerWin, skillWin].some((w) => w && !w.isDestroyed() && w.getNativeWindowHandle().readBigUInt64LE(0) === h);
+  const ours = [mainWin, pickerWin].some((w) => w && !w.isDestroyed() && w.getNativeWindowHandle().readBigUInt64LE(0) === h);
   return ours ? 0n : h;
 }
 
@@ -653,58 +651,6 @@ function runPickerSearch(filters: PickerFilter[]): void {
       say(`✗ F5: ${(e as Error).message}`, "err");
     }
   })();
-}
-
-// ---- skill reference (F4)
-let skillDb: skillRef.SkillRefDB | null = null;
-let skillReturnTo = 0n;
-function closeSkill(): void {
-  const w = skillWin;
-  skillWin = null;
-  if (w && !w.isDestroyed()) focusBackThenDestroy(w, skillReturnTo);
-}
-
-async function onF4(): Promise<void> {
-  if (frontIsNotAGame("F4")) return;
-  gameOfKeyPress();
-  const back = foregroundToReturnTo();
-  closeSkill();
-  skillReturnTo = back;
-  say("⟳ โหลดข้อมูล skill จาก hub…", "dim");
-  const db = new skillRef.SkillRefDB(game, hub, (m) => fileLog("WARNING", m)); // loaded again at every open: no stale hub data for a whole session
-  try {
-    await db.load();
-  } catch (e) {
-    say(`✗ F4: ${(e as Error).message}`, "err");
-  }
-  skillDb = db;
-  const win = createToolWindow("Skill Mod Reference", "skill.cjs", "skillref.html");
-  skillWin = win;
-  win.on("close", (e) => { // (the player closes it: X / Alt+F4)
-    if (skillWin !== win || quitting) return;
-    skillWin = null;
-    e.preventDefault();
-    focusBackThenDestroy(win, skillReturnTo);
-  });
-  win.on("closed", () => {
-    if (skillWin === win) skillWin = null;
-  });
-}
-
-function skillDetail(db: skillRef.SkillRefDB, t: string, s: string): Promise<SkillDetail> {
-  return db.modsForSkill(t, s).then((mods) => {
-    const meta = db.skillMeta(t, s);
-    const passives = db.passivesForSkill(t, s);
-    const out: SkillDetail = { skillType: t, skill: s, populations: meta?.populations ?? {}, mods: {}, passives: {} };
-    for (const [bracket, slots] of Object.entries(mods)) {
-      out.mods[bracket] = {};
-      for (const [slot, rows] of Object.entries(slots)) {
-        out.mods[bracket][slot] = rows.map((m) => ({ text: m.text, usagePct: m.usage_pct, valueMin: m.value_min, valueMax: m.value_max }));
-      }
-    }
-    for (const [bracket, rows] of Object.entries(passives)) out.passives[bracket] = rows.map((p) => ({ keypassive: p.keypassive, usagePct: p.usage_pct }));
-    return out;
-  });
 }
 
 // ---------------------------------------------------------------------------------------------- tray, message over the game, NeverSink check
@@ -892,11 +838,11 @@ const watcher = new NeverSinkWatcher({
 // ---- settings (F8)
 const ARCHETYPES = ["all", "attack-melee", "attack-bow", "attack-crossbow", "spell-fire", "spell-cold", "spell-lightning", "spell-chaos", "spell-physical", "minion", "totem-trap-mine"];
 const LOG_LEVELS = ["DEBUG", "INFO", "WARNING", "ERROR"];
-const HOTKEY_FIELDS = ["hotkey_scan", "hotkey_trade", "hotkey_settings", "hotkey_quit"] as const;
+const HOTKEY_FIELDS = ["hotkey_trade", "hotkey_settings", "hotkey_quit"] as const;
 type HotkeyField = (typeof HOTKEY_FIELDS)[number];
-const HOTKEY_LABELS: Record<HotkeyField, string> = { hotkey_scan: "Skill Reference", hotkey_trade: "Trade Browser", hotkey_settings: "Settings", hotkey_quit: "Quit" };
-const HOTKEY_DEFAULTS: Record<HotkeyField, string> = { hotkey_scan: "F4", hotkey_trade: "F5", hotkey_settings: "F8", hotkey_quit: "Ctrl+Alt+Q" };
-const HOTKEY_WHAT: Record<HotkeyField, string> = { hotkey_scan: "F4 skill reference", hotkey_trade: "F5 trade", hotkey_settings: "settings", hotkey_quit: "quit" };
+const HOTKEY_LABELS: Record<HotkeyField, string> = { hotkey_trade: "Trade Browser", hotkey_settings: "Settings", hotkey_quit: "Quit" };
+const HOTKEY_DEFAULTS: Record<HotkeyField, string> = { hotkey_trade: "F5", hotkey_settings: "F8", hotkey_quit: "Ctrl+Alt+Q" };
+const HOTKEY_WHAT: Record<HotkeyField, string> = { hotkey_trade: "F5 trade", hotkey_settings: "settings", hotkey_quit: "quit" };
 
 function currentSettings(): SettingsValues {
   return {
@@ -907,7 +853,6 @@ function currentSettings(): SettingsValues {
     f5_restore_clipboard: cfgBool("f5_restore_clipboard", true),
     auto_game: autoGameOn(),
     auto_update: cfgBool("auto_update", true),
-    hotkey_scan: cfgStr("hotkey_scan", "F4"),
     hotkey_trade: cfgStr("hotkey_trade", "F5"),
     hotkey_settings: cfgStr("hotkey_settings", "F8"),
     hotkey_quit: cfgStr("hotkey_quit", "Ctrl+Alt+Q"),
@@ -929,7 +874,7 @@ function cleanSettings(v: unknown): SettingsValues {
     f5_restore_clipboard: bool("f5_restore_clipboard"),
     auto_game: bool("auto_game"),
     auto_update: bool("auto_update"),
-    hotkey_scan: str("hotkey_scan"), hotkey_trade: str("hotkey_trade"), hotkey_settings: str("hotkey_settings"), hotkey_quit: str("hotkey_quit"),
+    hotkey_trade: str("hotkey_trade"), hotkey_settings: str("hotkey_settings"), hotkey_quit: str("hotkey_quit"),
     log_level: LOG_LEVELS.includes(str("log_level")) ? str("log_level") : "INFO",
     close_action: str("close_action") === "exit" ? "exit" : "minimize",
   };
@@ -966,7 +911,6 @@ const HOTKEY_PROBLEM = (spec: string, what: string): string =>
   `ปุ่ม ${spec} (${what}) ถูกโปรแกรมอื่นจองอยู่ (เช่น PoE Price & Trade Checker ตัวเดิม) — ปิดโปรแกรมนั้น หรือเลือกปุ่มอื่น`;
 
 const hotkeyActions: Record<HotkeyField, () => void | Promise<void>> = {
-  hotkey_scan: () => onF4(),
   hotkey_trade: () => onF5(),
   hotkey_settings: () => openSettings(),
   hotkey_quit: () => quit(),
@@ -1035,7 +979,7 @@ function startHotkeys(): void {
 
 function currentHotkeys(): Hotkeys {
   const r = (f: HotkeyField): string => registered[f] ?? cfgStr(f, HOTKEY_DEFAULTS[f]);
-  return { scan: r("hotkey_scan"), trade: r("hotkey_trade"), settings: r("hotkey_settings"), quit: r("hotkey_quit") };
+  return { trade: r("hotkey_trade"), settings: r("hotkey_settings"), quit: r("hotkey_quit") };
 }
 
 async function applySettings(raw: unknown): Promise<SettingsResult> {
@@ -1166,29 +1110,6 @@ function setupIpc(): void {
     if (isFrom(e, pickerWin)) closePicker("cancel (Esc / button)");
   });
 
-  ipcMain.handle("skill:init", (e) => (isFrom(e, skillWin) ? { available: !!skillDb?.available() } : { available: false }));
-  ipcMain.handle("skill:search", (e, prefix: unknown) => {
-    if (!isFrom(e, skillWin) || !skillDb || typeof prefix !== "string") return [];
-    return skillDb.searchSkills(prefix).slice(0, 200).map((s) => ({ skillType: s.skill_type, skill: s.skill, facetCount: s.facet_count }));
-  });
-  ipcMain.handle("skill:select", async (e, t: unknown, s: unknown) => {
-    if (!isFrom(e, skillWin) || !skillDb || typeof t !== "string" || typeof s !== "string") return null;
-    return skillDetail(skillDb, t, s);
-  });
-  ipcMain.on("skill:ready", (e, size: { width: number; height: number }) => {
-    if (!isFrom(e, skillWin) || !skillWin || !size || !(size.width > 0) || !(size.height > 0)) return;
-    skillWin.setContentSize(Math.ceil(size.width), Math.ceil(size.height));
-    const ref = mainWin && !mainWin.isDestroyed() && mainWin.isVisible() && !mainWin.isMinimized() ? mainWin.getBounds() : screen.getPrimaryDisplay().workArea;
-    const [w, h] = skillWin.getSize();
-    skillWin.setPosition(Math.max(ref.x + Math.floor((ref.width - w) / 2), 0), Math.max(ref.y + Math.floor((ref.height - h) / 2), 0));
-    showFocused(skillWin);
-  });
-  ipcMain.on("skill:resize", (e, size: { width: number; height: number }) => {
-    if (isFrom(e, skillWin) && skillWin && size && size.width > 0 && size.height > 0) skillWin.setContentSize(Math.ceil(size.width), Math.ceil(size.height));
-  });
-  ipcMain.on("skill:close", (e) => {
-    if (isFrom(e, skillWin)) closeSkill();
-  });
 }
 
 function setupSession(): void {
@@ -1307,7 +1228,7 @@ if (!gotLock) {
     startHotkeys();
     startGamePoll();
     const hk = currentHotkeys();
-    say(`${hk.scan} Skill Reference  |  ${hk.trade} Trade browser  |  ${hk.settings} Settings  |  ${hk.quit} Quit`, "dim");
+    say(`${hk.trade} Trade browser  |  ${hk.settings} Settings  |  ${hk.quit} Quit`, "dim");
     createMainWindow();
     trayOk = tray.start();
     if (trayOk) fileLog("INFO", "tray icon created");

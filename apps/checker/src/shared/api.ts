@@ -1,6 +1,6 @@
 /**
- * What each window of the Checker gets from the main process. Small bridges, one per window: the main window cannot search skills, the
- * picker cannot change the game, the skill window cannot open the browser, the settings window cannot read the file system. (The filter
+ * What each window of the Checker gets from the main process. Small bridges, one per window: the main window cannot search the trade site, the
+ * picker cannot change the game, the settings window cannot read the file system. (The filter
  * page has the bridge of @poe/desktop.) No window gets the network, the file system or a path; the main process does the work and
  * sends the result.
  */
@@ -20,7 +20,7 @@ export interface MainInit {
   log: [string, Tag][];
 }
 
-export interface Hotkeys { scan: string; trade: string; settings: string; quit: string }
+export interface Hotkeys { trade: string; settings: string; quit: string }
 
 export interface MainApi {
   init(): Promise<MainInit>;
@@ -85,31 +85,6 @@ export interface PickerApi {
   cancel(): void;
 }
 
-// ------------------------------------------------------------------------------------------------ skill reference (F4)
-export interface SkillHit { skillType: string; skill: string; facetCount: number }
-export interface SkillMod { text: string; usagePct: number; valueMin: number | null; valueMax: number | null }
-export interface SkillPassive { keypassive: string; usagePct: number }
-
-export interface SkillDetail {
-  skillType: string;
-  skill: string;
-  populations: Record<string, number>;
-  /** bracket -> slot -> mods */
-  mods: Record<string, Record<string, SkillMod[]>>;
-  /** bracket -> passives */
-  passives: Record<string, SkillPassive[]>;
-}
-
-export interface SkillApi {
-  /** false = the hub data could not be loaded (the window says so) */
-  init(): Promise<{ available: boolean }>;
-  search(prefix: string): Promise<SkillHit[]>;
-  select(skillType: string, skill: string): Promise<SkillDetail>;
-  resize(size: { width: number; height: number }): void;
-  ready(size: { width: number; height: number }): void;
-  close(): void;
-}
-
 // ------------------------------------------------------------------------------------------------ settings (F8)
 export interface SettingsValues {
   game_version: GameId;
@@ -121,7 +96,6 @@ export interface SettingsValues {
   auto_game: boolean;
   /** "automatic update": a newer version is downloaded in the background (nothing is installed unless the player chooses) */
   auto_update: boolean;
-  hotkey_scan: string;
   hotkey_trade: string;
   hotkey_settings: string;
   hotkey_quit: string;
@@ -164,7 +138,6 @@ declare global {
   interface Window {
     checker?: MainApi;
     picker?: PickerApi;
-    skillRef?: SkillApi;
     settings?: SettingsApi;
     overlay?: OverlayApi;
   }

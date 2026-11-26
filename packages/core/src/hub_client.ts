@@ -81,18 +81,6 @@ export class HubClient {
   getMeta(game: string): Promise<any | null> {
     return this.soft(`${game}/meta/latest.json`, "meta", game, META_SCHEMA_VERSION);
   }
-  getPassives(game: string): Promise<any | null> {
-    return this.soft(`${game}/passives/latest.json`, "passives", game);
-  }
-  getSkillsIndex(game: string): Promise<any | null> {
-    return this.soft(`${game}/skills/index.json`, "skills index", game);
-  }
-  getSkillFile(path: string): Promise<any | null> {
-    return this.soft(path, "skill file", path);
-  }
-  getSkillsDictionary(game: string): Promise<any | null> {
-    return this.soft(`${game}/skills/dictionary.json`, "skills dictionary", game);
-  }
 
   /** Reshape index.json into the league -> file routing table a consumer needs. */
   async getLeagueFiles(game: string): Promise<LeagueFiles> {

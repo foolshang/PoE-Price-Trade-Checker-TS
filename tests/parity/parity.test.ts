@@ -68,8 +68,15 @@ function firstDiff(want: string, got: string): string {
   return "same lines (differs in line endings or trailing bytes)";
 }
 
+/**
+ * Groups of the original's cases that this program no longer has the code for (the original's goldens stay as they are): the F4 skill
+ * reference (the feature was removed, history.md 2026-11-26) and the hub's league index (the Checker takes its leagues from GGG, ggg_leagues.ts).
+ */
+const GONE_GROUPS = ["item-skill", "item-league"];
+
 for (const file of readdirSync(CASES).filter((f) => f.endsWith(".json")).sort()) {
   const group = file.replace(/\.json$/, "");
+  if (GONE_GROUPS.includes(group)) continue;
   const cases: Case[] = JSON.parse(readFileSync(path.join(CASES, file), "utf-8"));
   const golden: Record<string, any> = JSON.parse(readFileSync(path.join(GOLDEN, file), "utf-8"));
   describe(`parity ${group}`, () => {

@@ -134,9 +134,9 @@ describe("A) the filter page in the Checker", () => {
     expect(await page.locator("#btn-filter").innerText()).toBe("Filter Generator");
     const w = await openFilter(app, page);
     expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes("filter.html")).getTitle())).toBe(`PoE Price & Trade Checker — Filter Generator v${ver}`);
-    const keys = await w.evaluate(() => ({ d: Object.keys(window.desktop).sort(), others: [typeof window.checker, typeof window.picker, typeof window.settings, typeof window.skillRef], node: [typeof require, typeof process] }));
+    const keys = await w.evaluate(() => ({ d: Object.keys(window.desktop).sort(), others: [typeof window.checker, typeof window.picker, typeof window.settings], node: [typeof require, typeof process] }));
     expect(keys.d).toEqual(["adoptPickedDir", "clearFolder", "fileExists", "flushDone", "folderInfo", "httpGet", "init", "listFilters", "listNames", "onFlush", "onRegen", "pickFilterFile", "pickFolder", "readFile", "readLegacySound", "ready", "storeDel", "storeSet", "tradeNames", "writeFile"]);
-    expect(keys.others).toEqual(["undefined", "undefined", "undefined", "undefined"]);
+    expect(keys.others).toEqual(["undefined", "undefined", "undefined"]);
     expect(keys.node).toEqual(["undefined", "undefined"]);
     expect(await w.locator("#game-poe1").getAttribute("aria-pressed")).toBe("true");
     const lines = (await w.locator("#log").innerText()).split("\n");
@@ -245,8 +245,8 @@ describe("B) settings (F8)", () => {
   }, 180000);
 
   it.each([
-    ["Ctrl+C", "hotkey_trade", "ใช้ในเกม"], ["Ctrl+V", "hotkey_trade", "ใช้ในเกม"], ["Ctrl+A", "hotkey_scan", "ใช้ในเกม"], ["Ctrl+F", "hotkey_quit", "ใช้ในเกม"],
-    ["Ctrl+Enter", "hotkey_quit", "แชท"], ["Home", "hotkey_scan", "ใช้ในเกม"], ["Delete", "hotkey_trade", "ใช้ในเกม"], ["Enter", "hotkey_trade", "ใช้ในเกม"],
+    ["Ctrl+C", "hotkey_trade", "ใช้ในเกม"], ["Ctrl+V", "hotkey_trade", "ใช้ในเกม"], ["Ctrl+A", "hotkey_settings", "ใช้ในเกม"], ["Ctrl+F", "hotkey_quit", "ใช้ในเกม"],
+    ["Ctrl+Enter", "hotkey_quit", "แชท"], ["Home", "hotkey_quit", "ใช้ในเกม"], ["Delete", "hotkey_trade", "ใช้ในเกม"], ["Enter", "hotkey_trade", "ใช้ในเกม"],
     ["Left", "hotkey_settings", "ใช้ในเกม"], ["Up", "hotkey_settings", "ใช้ในเกม"], ["Q", "hotkey_trade", "เดี่ยวๆ"], ["", "hotkey_trade", "ยังไม่ได้ใส่"], ["Ctrl+Alt", "hotkey_trade", "ต้องมีปุ่มหลัก"],
   ])("%j for %s is refused with the reason on the page; nothing changes", async (spec, field, why) => {
     const sbx = sandbox();
@@ -291,7 +291,7 @@ describe("B) settings (F8)", () => {
     await w.click("#btn-apply");
     await w.waitForSelector("#err-hotkey_trade:not([hidden])");
     expect(await w.locator("#err-hotkey_trade").innerText()).toContain("ถูกโปรแกรมอื่นจองอยู่");
-    expect(await hook(app, "hotkeys")).toEqual({ hotkey_scan: "F4", hotkey_trade: "F5", hotkey_settings: "F8", hotkey_quit: "Ctrl+Alt+Q" });
+    expect(await hook(app, "hotkeys")).toEqual({ hotkey_trade: "F5", hotkey_settings: "F8", hotkey_quit: "Ctrl+Alt+Q" });
     expect(await app.evaluate(({ globalShortcut }) => [globalShortcut.isRegistered("F5"), globalShortcut.isRegistered("F9")])).toEqual([true, false]);
     expect(app.windows().filter((x) => x.url().includes("settings.html")).length).toBe(1);
     expect(readSaved(sbx).hotkey_trade).toBe("F5");
@@ -313,7 +313,7 @@ describe("B) settings (F8)", () => {
     await page.waitForFunction(() => /บันทึก settings แล้ว/.test(document.querySelector("#log").innerText));
     await wait(500);
     expect(app.windows().filter((x) => x.url().includes("settings.html")).length).toBe(0);
-    expect(await hook(app, "hotkeys")).toEqual({ hotkey_scan: "F4", hotkey_trade: "Ctrl+F6", hotkey_settings: "F8", hotkey_quit: "Ctrl+Alt+Q" });
+    expect(await hook(app, "hotkeys")).toEqual({ hotkey_trade: "Ctrl+F6", hotkey_settings: "F8", hotkey_quit: "Ctrl+Alt+Q" });
     expect(await app.evaluate(({ globalShortcut }) => [globalShortcut.isRegistered("F5"), globalShortcut.isRegistered("Ctrl+F6")])).toEqual([false, true]);
     expect(await page.locator("#legend").innerText()).toContain("Ctrl+F6 Trade browser");
     const cfg = readSaved(sbx);
@@ -331,12 +331,22 @@ describe("B) settings (F8)", () => {
 
   it("a hand-edited / imported config with a hotkey that clashes with the game falls back to the default and says so", async () => {
     const sbx = sandbox();
-    const { app, page } = await start(sbx, { game: "poe2", cfg: { hotkey_trade: "Ctrl+C", hotkey_scan: "Home", hotkey_quit: "F5" } });
+    const { app, page } = await start(sbx, { game: "poe2", cfg: { hotkey_trade: "Ctrl+C", hotkey_quit: "F5" } });
     const log = await logText(page);
     expect(log).toContain("ปุ่ม Trade Browser ที่ตั้งไว้ (Ctrl+C) ใช้ไม่ได้");
-    expect(log).toContain("ปุ่ม Skill Reference ที่ตั้งไว้ (Home) ใช้ไม่ได้");
     expect(log).toContain("ปุ่ม Quit ที่ตั้งไว้ (F5) ใช้ไม่ได้"); // F5 is the Trade key's default (Ctrl+C was refused): the Quit key that also says F5 is the duplicate
-    expect(await hook(app, "hotkeys")).toEqual({ hotkey_scan: "F4", hotkey_trade: "F5", hotkey_settings: "F8", hotkey_quit: "Ctrl+Alt+Q" });
+    expect(await hook(app, "hotkeys")).toEqual({ hotkey_trade: "F5", hotkey_settings: "F8", hotkey_quit: "Ctrl+Alt+Q" });
+  }, 120000);
+
+  it("a config of an earlier version that still has the retired F4 key (hotkey_scan): it opens, the key is ignored and never clashes with another one", async () => {
+    const sbx = sandbox();
+    const { app, page } = await start(sbx, { game: "poe2", cfg: { hotkey_scan: "F5", hotkey_trade: "F5" } }); // (it used to be a clash: now only the trade key holds F5)
+    const log = await logText(page);
+    expect(log).not.toContain("ใช้ไม่ได้");
+    expect(log).not.toContain("Skill Reference");
+    expect(await hook(app, "hotkeys")).toEqual({ hotkey_trade: "F5", hotkey_settings: "F8", hotkey_quit: "Ctrl+Alt+Q" });
+    expect(await app.evaluate(({ globalShortcut }) => [globalShortcut.isRegistered("F5"), globalShortcut.isRegistered("F4")])).toEqual([true, false]);
+    expect(page.errors).toEqual([]);
   }, 120000);
 
   it("the clipboard option set off: F5 empties the clipboard at the end like the original (set in the window)", async () => {
