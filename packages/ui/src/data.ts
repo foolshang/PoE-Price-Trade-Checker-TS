@@ -4,7 +4,7 @@
  * data/trade_names_<game>.json), the gem list (poe1). The localStorage keys are the ones the Pyodide page used.
  */
 import { hubClient, hubSchema, tradeNames } from "@poe/core";
-import { LeagueOption, isPricesPath, mainOnly, mainPath, optionsFromFiles } from "./leagues.ts";
+import { isPricesPath, mainPath } from "./leagues.ts";
 import { platform } from "./platform.ts";
 import { S } from "./state.ts";
 import { readJson, store } from "./storage.ts";
@@ -56,31 +56,6 @@ export async function getHub(g: string, path: string = mainPath(g)): Promise<any
   }
   hubCache[path] = { data, at: Date.now() };
   return data;
-}
-
-const leagueCache: Record<string, { options: LeagueOption[]; at: number }> = {};
-
-/**
- * The leagues of a game for the dropdown, from {game}/prices/index.json (5 minutes). When the index cannot be had (network, not JSON, schema_version
- * not 1) the only league is the main one (latest.json) and `warning` says why; that answer is not cached, so the next load asks again.
- */
-export async function getLeagues(g: string): Promise<{ options: LeagueOption[]; warning: string | null }> {
-  const c = leagueCache[g];
-  if (c && Date.now() - c.at < 5 * 60 * 1000) return { options: c.options, warning: null };
-  const file = `${g}/prices/index.json`;
-  const fail = (why: string): { options: LeagueOption[]; warning: string } =>
-    ({ options: mainOnly(g), warning: `⚠ อ่านรายชื่อลีกของ hub ไม่ได้ (${why}) — ใช้ลีกหลักอย่างเดียว (latest.json)` });
-  let data: any;
-  try {
-    data = JSON.parse(await fetchText(`${HUB}/${file}`, "hub index"));
-  } catch (e) {
-    return fail((e as Error).message);
-  }
-  const msgs: string[] = [];
-  if (!hubSchema.checkSchema(data, hubSchema.INDEX_SCHEMA_VERSION, file, (m) => msgs.push(m), "treated as not loaded")) return fail(msgs[0] || "schema_version");
-  const options = optionsFromFiles(g, hubClient.leagueFilesFromIndex(g, data));
-  leagueCache[g] = { options, at: Date.now() };
-  return { options, warning: null };
 }
 
 /**

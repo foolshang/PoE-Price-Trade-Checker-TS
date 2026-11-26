@@ -115,7 +115,6 @@ const filterHost = new FilterHost({
   importNote: () => importNote,
   // the game of the filter page is the game of the Checker (like the original's Filter Generator window)
   gameStore: { get: () => game, set: (g) => setGame(g, "filter") },
-  league: () => (league && leagueKnown ? { game, league } : null), // the league of the main window: the filter page starts at it and follows it
 });
 
 // updates of the program itself: the Releases of the Checker's own repo (public), channel "latest" (latest.yml); the feed is the one
@@ -210,12 +209,6 @@ async function fetchLeagues(autoPick: boolean, force = false): Promise<void> {
 }
 function sendLeagues(): void {
   if (mainWin && !mainWin.isDestroyed() && ready) mainWin.webContents.send("main:leagues", leagues, league);
-  pushLeagueToFilterPages();
-}
-/** the filter pages (the one shown and the one kept for regenerating) list the hub's items of the league picked in the main window */
-function pushLeagueToFilterPages(): void {
-  if (!league || !leagueKnown) return;
-  for (const w of [filterWin, regenWin]) if (w && !w.isDestroyed()) filterHost.pushLeague(w, game, league);
 }
 
 function setGame(g: GameId, from: "main" | "settings" | "filter" | "auto" = "main"): void {
@@ -1152,7 +1145,6 @@ function setupIpc(): void {
       config.set("league", l);
       saveSoon();
       debugEvent(`league picked ${l}`);
-      pushLeagueToFilterPages();
     }
   });
   ipcMain.on("main:refresh-leagues", (e) => {
