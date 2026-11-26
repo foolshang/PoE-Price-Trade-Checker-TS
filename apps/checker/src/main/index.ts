@@ -11,7 +11,7 @@ import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { promises as fsp } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { baseDb, f5, filterService, hubClient, itemLang, itemParser, league as leagueMod, metaDb, modBadge, modDb, neversinkSource, profiles, py, pyextra, skillRef, tradeUrl } from "@poe/core";
+import { baseDb, f5, gggLeagues, filterService, hubClient, itemLang, itemParser, metaDb, modBadge, modDb, neversinkSource, profiles, py, pyextra, skillRef, tradeUrl } from "@poe/core";
 const { PyFloat } = py;
 type PyFloat = InstanceType<typeof PyFloat>;
 import type { HttpPort, models } from "@poe/core";
@@ -81,8 +81,8 @@ let importNote = "";
 const importDetails: string[] = [];
 let game: GameId = "poe2";
 let league = "";
-/** false while `league` is only the placeholder of a game just switched to (the hub's list has not come yet): the filter pages are not told it */
-let leagueKnown = true;
+/** false until GGG's list (or its disk cache) has confirmed `league`: the saved name of an earlier run, or empty after a game switch, is not used for a trade link */
+let leagueKnown = false;
 let leagues: string[] = [];
 let mainWin: BrowserWindow | null = null;
 let pickerWin: BrowserWindow | null = null;
@@ -166,21 +166,43 @@ function makeDbs(gv: GameId): Dbs {
 }
 
 // ---------------------------------------------------------------------------------------------- leagues
-async function fetchLeagues(autoPick: boolean): Promise<void> {
-  say("⟳ ดึงรายชื่อ league จาก hub…", "info");
+const NO_LEAGUE_MSG = "✗ ยังไม่ได้ตั้ง league — F5 จะไม่เปิด trade จนกว่าจะได้ league กด Refresh Leagues เมื่อออนไลน์ หรือเลือก league ใน dropdown";
+const ageText = (ms: number): string => (ms < 3600e3 ? `${Math.max(1, Math.round(ms / 60e3))} นาที` : ms < 48 * 3600e3 ? `${Math.round(ms / 3600e3)} ชั่วโมง` : `${Math.round(ms / 86400e3)} วัน`);
+function noLeague(): void {
+  leagues = [];
+  league = "";
+  leagueKnown = false;
+  sendLeagues();
+}
+/** the leagues come from GGG (trade(2)/data/leagues) with a disk cache; `force` = the Refresh button (asks GGG even when the cache is a few minutes old) */
+async function fetchLeagues(autoPick: boolean, force = false): Promise<void> {
+  say("⟳ ดึงรายชื่อ league จาก GGG…", "info");
   const gv = game;
   try {
-    const files = await hub.getLeagueFiles(gv);
+    const list = await gggLeagues.getLeagueIds(gv, path.join(configDir, "cache"), { fs: nodeFs, http, nowMs: () => Date.now(), warn: (m) => fileLog("WARNING", m) }, force);
     if (gv !== game) return; // the game was switched meanwhile
-    const r = leagueMod.chooseLeague(files, { autoPick, preferHc: cfgBool("prefer_hardcore", false), current: league });
+    if (!list.ids) {
+      say(`✗ ดึง league จาก GGG ไม่ได้ (${list.error}) และไม่มีรายชื่อที่เก็บไว้`, "err");
+      say(NO_LEAGUE_MSG, "err");
+      noLeague();
+      return;
+    }
+    if (list.source === "stale-cache") say(`⚠ ติดต่อ GGG ไม่ได้ (${list.error}) — ใช้รายชื่อ league ที่เก็บไว้เมื่อ ${ageText(list.ageMs ?? 0)}ก่อน อาจล้าสมัย กด Refresh Leagues เมื่อออนไลน์`, "warn");
+    const r = gggLeagues.chooseLeague(list.ids, { autoPick, preferHc: cfgBool("prefer_hardcore", false), current: league });
     for (const [m, t] of r.logs) say(m, t as Tag);
-    if (!r.ok) return;
     leagues = r.leagues;
+    if (!r.picked) {
+      say(NO_LEAGUE_MSG, "err");
+      league = "";
+      leagueKnown = false;
+      sendLeagues();
+      return;
+    }
     league = r.picked;
     leagueKnown = true;
     config.set("league", league);
     saveSoon();
-    debugEvent(`league ${gv}: ${league} (auto=${autoPick})`);
+    debugEvent(`league ${gv}: ${league} (auto=${autoPick}, from ${list.source})`);
     sendLeagues();
   } catch (e) {
     say(`✗ ดึง league ไม่ได้: ${(e as Error).message}`, "err");
@@ -201,11 +223,8 @@ function setGame(g: GameId, from: "main" | "settings" | "filter" | "auto" = "mai
   game = g;
   config.set("game_version", g);
   dbs = makeDbs(g);
-  leagues = [...profiles.profileFor(g).default_leagues];
-  league = leagues[0] ?? "";
-  leagueKnown = false;
+  noLeague(); // the other game's league is not this game's: empty until its list has come
   saveSoon();
-  sendLeagues();
   closePicker("game switched");
   closeSkill();
   if (from !== "main" && mainWin && !mainWin.isDestroyed() && ready) mainWin.webContents.send("main:game", g);
@@ -328,6 +347,10 @@ function f5KeysLine(label: string, sent: SendResult, text: string): string {
 async function onF5(): Promise<void> {
   if (f5Busy) return;
   if (frontIsNotAGame("F5")) return;
+  if (!leagueKnown || !league) {
+    say(NO_LEAGUE_MSG, "err"); // (no link is built with a league that GGG's list has not confirmed)
+    return;
+  }
   f5Busy = true;
   gameOfKeyPress();
   const pressPoint = mouseAtPress(); // the popup goes where the mouse was when the key was pressed
@@ -1094,7 +1117,7 @@ function setupIpc(): void {
     ready = true;
     const lines = earlyLog.splice(0);
     return {
-      version: VERSION, buildTime: __BUILD_TIME__, configDir, game, league, leagues,
+      version: VERSION, buildTime: __BUILD_TIME__, configDir, game, league: leagueKnown ? league : "", leagues,
       hotkeys: currentHotkeys(), log: lines,
     };
   });
@@ -1125,6 +1148,7 @@ function setupIpc(): void {
   ipcMain.on("main:set-league", (e, l: unknown) => {
     if (isFrom(e, mainWin) && typeof l === "string" && leagues.includes(l)) {
       league = l;
+      leagueKnown = true;
       config.set("league", l);
       saveSoon();
       debugEvent(`league picked ${l}`);
@@ -1132,7 +1156,7 @@ function setupIpc(): void {
     }
   });
   ipcMain.on("main:refresh-leagues", (e) => {
-    if (isFrom(e, mainWin)) void fetchLeagues(false);
+    if (isFrom(e, mainWin)) void fetchLeagues(false, true);
   });
 
   ipcMain.on("picker:ready", (e, size: { width: number; height: number }) => {
@@ -1272,10 +1296,9 @@ if (!gotLock) {
     await filterHost.load();
     game = cfgStr("game_version", "poe2") === "poe1" ? "poe1" : "poe2";
     dbs = makeDbs(game);
-    const prof = profiles.profileFor(game);
-    league = cfgStr("league") || prof.default_leagues[0] || "Standard";
-    leagues = [...prof.default_leagues];
-    if (!leagues.includes(league)) leagues.unshift(league);
+    league = cfgStr("league"); // the last run's league: only a candidate until GGG's list (or its cache) confirms it
+    leagues = [];
+    leagueKnown = false;
     try {
       writeFileSync(path.join(configDir, "last_run.txt"), `v${VERSION}\n${new Date().toISOString()}\nfrozen=${app.isPackaged}\nbuild=${__BUILD_TIME__}\n`, "utf-8");
     } catch { /* not important */ }
@@ -1286,7 +1309,7 @@ if (!gotLock) {
     if (importNote) say(importNote, "info");
     for (const d of importDetails) say(d, "dim");
     const sz = screen.getPrimaryDisplay().size;
-    say(`v${VERSION} · ${game.toUpperCase()} · league: ${league} · จอ ${sz.width}×${sz.height}`, "dim");
+    say(`v${VERSION} · ${game.toUpperCase()} · league: ${league ? `${league} (ยังไม่ยืนยัน)` : "-"} · จอ ${sz.width}×${sz.height}`, "dim");
     await refreshReserved(); // (the copy keys of the game: no hotkey of the program may be one of them)
     try { isKeyDown(0x74); } catch { /* the native calls are loaded now, not in the middle of the first F5 */ }
     startHotkeys();

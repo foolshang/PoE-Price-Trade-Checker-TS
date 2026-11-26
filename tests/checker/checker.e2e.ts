@@ -135,50 +135,61 @@ describe("A) start-up", () => {
 });
 
 describe("B) leagues", () => {
-  const idx = (g) => JSON.parse(data.checker[g].leagues);
-  it("lists main, hardcore and events from the hub's index, picks main", async () => {
+  const ids = (g) => JSON.parse(data.gggLeagues[g]).result.map((e) => e.id);
+  const leagueLog = (page) => page.locator("#log").innerText();
+  it("lists GGG's leagues (main, its HC, the other challenge league, Standard, ...), picks the first challenge league", async () => {
     const sbx = sandbox();
     const { page } = await start(sbx, { game: "poe2" });
-    const ix = idx("poe2");
-    const want = [ix.main.league, ...(ix.hardcore ? [ix.hardcore.league] : []), ...ix.events.map((e) => e.league)];
-    const got = await page.locator("#league option").allInnerTexts();
-    expect(got).toEqual([...new Set(want)]);
-    expect(await leagueOf(page)).toBe(ix.main.league);
+    expect(await page.locator("#league option").allInnerTexts()).toEqual(["Forbidden Rites", "HC Forbidden Rites", "Runes of Aldur", "HC Runes of Aldur", "Standard", "Hardcore"]);
+    expect(await leagueOf(page)).toBe("Forbidden Rites");
+    expect(await leagueLog(page)).toContain("Runes of Aldur"); // the Status says there is more than one challenge league
   }, 120000);
 
-  it("prefer_hardcore picks the hardcore league", async () => {
+  it("prefer_hardcore picks the hardcore league of the main one", async () => {
     const sbx = sandbox();
     const { page } = await start(sbx, { game: "poe1", cfg: { prefer_hardcore: true } });
-    expect(await leagueOf(page)).toBe(idx("poe1").hardcore.league);
+    expect(await leagueOf(page)).toBe("Hardcore Covens");
   }, 120000);
 
   it("switching the game loads that game's leagues; the choice is saved; Refresh keeps the choice", async () => {
     const sbx = sandbox();
     const { app, page } = await start(sbx, { game: "poe2" });
-    const poe2Main = idx("poe2").main.league;
     await page.click("#game-poe1");
-    await page.waitForFunction((l) => document.querySelector("#league").value === l, idx("poe1").main.league, { timeout: 30000 });
-    const hc = idx("poe1").hardcore.league;
-    await page.selectOption("#league", hc);
+    await page.waitForFunction(() => document.querySelector("#league").value === "Covens", null, { timeout: 30000 });
+    await page.selectOption("#league", "Hardcore Covens");
     await page.click("#btn-leagues");
-    await page.waitForFunction(() => (document.querySelector("#log").innerText.match(/พบ \d+ leagues/g) || []).length >= 3);
-    expect(await leagueOf(page)).toBe(hc);
+    await page.waitForFunction(() => (document.querySelector("#log").innerText.match(/พบ d+ leagues/g) || []).length >= 3);
+    expect(await leagueOf(page)).toBe("Hardcore Covens");
     await app.close();
     opened.length = 0;
     const cfg = JSON.parse(fs.readFileSync(path.join(sbx.checkerDir, "config.json"), "utf-8"));
     expect(cfg.game_version).toBe("poe1");
-    expect(cfg.league).toBe(hc);
-    expect(poe2Main).toBeTruthy();
+    expect(cfg.league).toBe("Hardcore Covens");
+    expect(ids("poe1")).toContain("Hardcore Covens");
   }, 180000);
 
-  it("a hub without the index keeps the saved league and says so", async () => {
+  it("GGG down and no cache: no league is made up (the saved one is not used either), the Status says so", async () => {
     const sbx = sandbox();
     const inet = await fakeInternet(data);
     inet.state.realItems = true;
-    inet.state.noLeagueIndex = true;
+    inet.state.noLeagues = true;
     const { page } = await start(sbx, { game: "poe2", cfg: { league: "My Saved League" }, inet, waitLeagues: false });
-    await page.waitForFunction(() => /ไม่มีข้อมูลลีก|ดึง league ไม่ได้/.test(document.querySelector("#log").innerText), null, { timeout: 30000 });
-    expect(await leagueOf(page)).toBe("My Saved League");
+    await page.waitForFunction(() => /ยังไม่ได้ตั้ง league/.test(document.querySelector("#log").innerText), null, { timeout: 30000 });
+    expect(await page.locator("#league option").count()).toBe(0);
+    expect(await leagueOf(page)).not.toBe("My Saved League");
+    await inet.close();
+  }, 120000);
+
+  it("GGG down but a cache from an earlier run: the cache is used and the Status says it may be old", async () => {
+    const sbx = sandbox();
+    const inet = await fakeInternet(data);
+    inet.state.realItems = true;
+    inet.state.noLeagues = true;
+    fs.mkdirSync(path.join(sbx.checkerDir, "cache"), { recursive: true });
+    fs.writeFileSync(path.join(sbx.checkerDir, "cache", "leagues_poe2.json"), JSON.stringify({ fetched_at: "2026-11-01T00:00:00.000Z", ids: ids("poe2") }));
+    const { page } = await start(sbx, { game: "poe2", inet, waitLeagues: false });
+    await page.waitForFunction(() => /ใช้รายชื่อ league ที่เก็บไว้/.test(document.querySelector("#log").innerText), null, { timeout: 30000 });
+    expect(await leagueOf(page)).toBe("Forbidden Rites");
     await inet.close();
   }, 120000);
 });

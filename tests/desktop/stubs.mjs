@@ -22,6 +22,12 @@ function statsPayload(flat) {
   return JSON.stringify({ result: [...groups.values()] });
 }
 
+/** GGG's trade(2)/data/leagues as it answered on 2026-11-26 (PoE2 has two challenge leagues at once) */
+const gggLeagues = {
+  poe1: JSON.stringify({ result: ["pc", "xbox", "sony"].flatMap((realm) => ["Covens", "Hardcore Covens", "Ruthless Covens", "HC Ruthless Covens", "Standard", "Hardcore", "Ruthless", "Hardcore Ruthless"].map((id) => ({ id, realm, text: id }))) }),
+  poe2: JSON.stringify({ result: ["Forbidden Rites", "HC Forbidden Rites", "Runes of Aldur", "HC Runes of Aldur", "Standard", "Hardcore"].map((id) => ({ id, realm: "poe2", text: id })) }),
+};
+
 export function fixtureData() {
   const names = { poe1: JSON.parse(gz("trade_names_poe1.json.gz")), poe2: JSON.parse(gz("trade_names_poe2.json.gz")) };
   const payload = (list) => JSON.stringify({ result: [{ id: "all", label: "all", entries: list.map((name) => ({ name })) }] });
@@ -33,6 +39,7 @@ export function fixtureData() {
       poe2: fs.readFileSync(path.join(FIXTURES, "neversink_poe2_s2.filter"), "utf-8"),
     },
     ggg: { poe1: payload(names.poe1), poe2: payload(names.poe2) },
+    gggLeagues,
     names,
     checker: Object.fromEntries(["poe1", "poe2"].map((g) => [g, {
       stats: statsPayload(JSON.parse(gz(`gstats_${g}.json.gz`))), items: gz(`gitems_${g}.json.gz`), meta: gz(`hub_meta_${g}.json.gz`),
@@ -75,6 +82,10 @@ export async function fakeInternet(data = fixtureData(), { tag = "v-test" } = {}
     }
     if (host === "www.pathofexile.com") {
       if (state.gggDown) return send(503, "down");
+      if (req.url.startsWith("/api/trade2/data/leagues") || req.url.startsWith("/api/trade/data/leagues")) {
+        const g = req.url.startsWith("/api/trade2/") ? "poe2" : "poe1";
+        return state.noLeagues ? send(404, "not found") : send(200, state.leaguesBody?.[g] ?? data.gggLeagues[g], "application/json");
+      }
       if (req.url.startsWith("/api/trade2/data/items")) return send(200, state.realItems ? data.checker.poe2.items : data.ggg.poe2, "application/json");
       if (req.url.startsWith("/api/trade/data/items")) return send(200, state.realItems ? data.checker.poe1.items : data.ggg.poe1, "application/json");
       if (req.url.startsWith("/api/trade2/data/stats")) return send(200, data.checker.poe2.stats, "application/json");

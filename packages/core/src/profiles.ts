@@ -4,8 +4,6 @@ export interface GameProfile {
   game_version: string;
   /** GGG trade stats endpoint (mod_db: stat ids) */
   trade_stats_url: string;
-  /** last-resort league names before the hub can be reached */
-  default_leagues: string[];
   /** web trade page the browser opens (F5) */
   trade_web_url: string;
   /** GGG trade items endpoint (base_db: canonical names) */
@@ -19,7 +17,6 @@ export const POE1_PROFILE: GameProfile = {
   game_version: "poe1",
   display_name: "Path of Exile 1",
   trade_stats_url: "https://www.pathofexile.com/api/trade/data/stats",
-  default_leagues: ["Mirage", "Hardcore Mirage"],
   trade_web_url: "https://www.pathofexile.com/trade/search/{league}",
   trade_items_url: "https://www.pathofexile.com/api/trade/data/items",
   item_class_category: {
@@ -41,7 +38,6 @@ export const POE2_PROFILE: GameProfile = {
   game_version: "poe2",
   display_name: "Path of Exile 2",
   trade_stats_url: "https://www.pathofexile.com/api/trade2/data/stats",
-  default_leagues: ["Runes of Aldur", "HC Runes of Aldur"],
   trade_web_url: "https://www.pathofexile.com/trade2/search/{league}",
   trade_items_url: "https://www.pathofexile.com/api/trade2/data/items",
   item_class_category: {
