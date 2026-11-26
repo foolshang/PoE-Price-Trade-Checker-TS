@@ -442,6 +442,25 @@ const TYPE_CATEGORY: Record<string, [string, string | null][]> = {
     ["currency", "Currency"]],
 };
 
+/**
+ * NeverSink-only mode: what the program runs in. The hub argument of the functions below is this marker instead of a hub's prices (it has no
+ * items, so a hub-driven port reads it as an empty hub; the parity cases that pass null or a real hub keep the Python result byte for byte).
+ * The hub's finer categories are then read from NeverSink's own `$type`
+ * (a prefix that names one kind of item) and, where the type holds several kinds, from the name. The parity ports keep their hub-driven
+ * result (a hub is given there), so none of this touches them. A name not covered stays in Currency / Fragment / the NeverSink list.
+ */
+export const NEVERSINK_ONLY: Readonly<{ neverSinkOnly: true }> = Object.freeze({ neverSinkOnly: true });
+export const neverSinkOnly = (hubData: unknown): boolean => (hubData as { neverSinkOnly?: unknown } | null | undefined)?.neverSinkOnly === true;
+const NS_TYPE_CATEGORY: Record<string, [string, string][]> = {
+  poe1: [["currency->fossil", "Fossil"], ["currency->oil", "Oil"], ["currency->deliriumorbs", "DeliriumOrb"]],
+  poe2: [["currency->catalysts", "Catalyst"], ["currency->emotions", "Delirium"], ["currency->essence", "Essence"]],
+};
+const NS_NAME_RULES: Record<string, [string, RegExp][]> = {
+  poe1: [["Resonator", /^.+ Resonator$/]],
+  poe2: [["SoulCore", /Soul Core/], ["Idol", /^Idol of |^.+ Idol$/]],
+};
+const nsTypeCategory = (game: string, ty: string): string | null => (NS_TYPE_CATEGORY[game] ?? []).find(([prefix]) => ty.startsWith(prefix))?.[1] ?? null;
+
 export function typeCategory(game: string, ty: string | null | undefined): string | null {
   for (const [prefix, cat] of TYPE_CATEGORY[game] ?? []) if ((ty || "").startsWith(prefix)) return cat;
   return null;
@@ -475,6 +494,7 @@ export function namedCategories(game: string, baseText: string): Map<string, str
 /** {name: category}: hub names of the whitelist categories, plus the names only NeverSink tiers. */
 export function universe(game: string, hubData: any, baseText: string): Map<string, string> {
   const wanted = new Set(filterGen.WHITELIST_CATEGORIES[game] ?? []);
+  const ns = neverSinkOnly(hubData);
   const out = new Map<string, string>();
   for (const it of filterGen.iterHubItems(hubData || {})) {
     const cat = truthy(it.category) ? String(it.category) : "";
@@ -482,13 +502,19 @@ export function universe(game: string, hubData: any, baseText: string): Map<stri
     if (name && wanted.has(cat) && !HUB_EXCLUDED.includes(cat) && !out.has(name)) out.set(name, cat);
   }
   for (const [n, ty] of [...ladderNameTypes(baseText)].sort((a, b) => cmpTuple(a, b))) {
-    const cat = typeCategory(game, ty);
+    const cat = (ns ? nsTypeCategory(game, ty) : null) ?? typeCategory(game, ty);
     if (!out.has(n)) out.set(n, cat !== null && wanted.has(cat) ? cat : OTHER_CATEGORY);
   }
   for (const [n, cat] of namedCategories(game, baseText)) if (!out.has(n)) out.set(n, cat);
   for (const n of out.keys()) {
     const cat = nameRuleCategory(game, n);
     if (cat) out.set(n, cat);
+  }
+  if (ns) {
+    for (const n of out.keys()) {
+      const hit = (NS_NAME_RULES[game] ?? []).find(([c, rx]) => wanted.has(c) && rx.test(n));
+      if (hit && out.get(n) !== THREAD_CATEGORY) out.set(n, hit[0]);
+    }
   }
   return out;
 }
@@ -698,8 +724,12 @@ export function buildWhitelistFilter(game: string, cfgIn: Record<string, any> | 
   for (const [n, t] of tiers) if (isTablet(game, n) && t !== TABLET_DEFAULT) tabletTier.set(n, t);
   const allTiers = tiers;
   tiers = new Map([...tiers].filter(([n]) => !tabletTier.has(n)));
-  const entries = uniqueEntries(hubData);
-  const [baseTier, conflicts] = resolveUniqueTiers(game, cfg, entries, uniqueBaseDefaults(baseText));
+  // with no hub there is no list of uniques: NeverSink's own unique bases keep NeverSink's tier, every other unique is shown at the tier of the
+  // Unique category (B unless the player set it), so a whitelist never hides a unique it has no name for
+  const uniqueFallback = neverSinkOnly(hubData);
+  const baseDefaults = uniqueBaseDefaults(baseText);
+  const entries = uniqueFallback ? [...baseDefaults.keys()].map((b): [string, string] => [b, b]) : uniqueEntries(hubData);
+  const [baseTier, conflicts] = resolveUniqueTiers(game, cfg, entries, baseDefaults);
   const style: Record<string, string[]> = {};
   for (const k of ["S", "A", "B", "C", "G", "Tablet", "Map"]) style[k] = styleFor(k, cfg, defaultLines, soundNames);
   const out: string[] = ["# === PoE Checker - Whitelist (own tiers, starting tiers from NeverSink strictness 2) ===", ""];
@@ -738,6 +768,14 @@ export function buildWhitelistFilter(game: string, cfgIn: Record<string, any> | 
         out.push(`# uniques - tier ${t} (by base type)`, "Show", "    Rarity Unique", `    ${bt}`, ...style[t], "");
       }
       count += bases.length;
+    }
+  }
+  if (uniqueFallback) {
+    const t = valid(dget(orEmpty(cfg[`wl_cat_tier_${game}`]), UNIQUE_CATEGORY)) || "B";
+    if (t === HIDE_TIER) out.push("# uniques - all others (hidden by the player)", "Hide", "    Rarity Unique", "");
+    else {
+      out.push(`# uniques - all others, tier ${t}`, "Show", "    Rarity Unique", ...style[t], "");
+      count += 1;
     }
   }
 

@@ -409,17 +409,23 @@ export class WlModel {
 
   /**
    * The name categories (the ones whose rows are item names) that have no name at all in the lists loaded for this game and league, and
-   * are hidden for that reason. Only judged when the data is whole: the hub's prices have items and NeverSink's text is there - a
-   * hub or NeverSink that could not be loaded must never make a category look empty (those categories stay, as before).
+   * are hidden for that reason. Only judged when NeverSink's text is there (one that could not be loaded must never make a category look
+   * empty: those categories stay) and, when a hub is given (the parity ports), when the hub has items. With no hub (the program) the names
+   * are NeverSink's alone, so the judgement is NeverSink's too, and the Unique list (it needs a hub) is hidden as well.
    */
   hiddenCategories(): string[] {
     if (!this._loaded || !this.base_text) return [];
-    let hubItems = 0;
-    for (const _ of filterGen.iterHubItems(this.hub || {})) { hubItems++; break; }
-    if (!hubItems) return [];
+    const ns = w.neverSinkOnly(this.hub);
+    if (!ns) {
+      let hubItems = 0;
+      for (const _ of filterGen.iterHubItems(this.hub || {})) { hubItems++; break; }
+      if (!hubItems) return [];
+    }
     const have = new Set(this._names.values());
     const nameCats = [...(filterGen.WHITELIST_CATEGORIES[this.game] ?? []), ...(w.NAMED_CATEGORIES[this.game] ?? []).map(([c]) => c), ...w.nameRuleIds(this.game), w.OTHER_CATEGORY];
-    return nameCats.filter((c) => !have.has(c));
+    const hidden = nameCats.filter((c) => !have.has(c));
+    if (ns && !this._entries.length) hidden.push(UNIQUE);
+    return hidden;
   }
 
   /** [id, label] in the order the list offers them (without the empty name categories, see hiddenCategories). */
