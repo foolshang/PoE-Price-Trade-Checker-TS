@@ -130,3 +130,29 @@ describe("the filter of a whitelist without a hub", () => {
     });
   }
 });
+
+describe("gem names the player types", () => {
+  const GOOD = ["Vaal Arc", "Arc", "Uncut Skill Gem", "Brutality Support", "Vaal Summon Skeletons"];
+  const DISPLAY = ["Vaal Arc (Arc of Oscillating)", "Vaal Righteous Fire (Righteous Fire of Arcane Devotion)", "Uncut Skill Gem (Level 5)", "Uncut Spirit Gem (Level 20)"];
+
+  it("the rule: display text / uncut level is refused, a real gem name is not", () => {
+    for (const n of GOOD) expect(w.gemDisplayText(n), n).toBe(false);
+    for (const n of DISPLAY) expect(w.gemDisplayText(n), n).toBe(true);
+  });
+
+  for (const game of ["poe1", "poe2"]) {
+    it(`${game}: a display-text name never reaches a BaseType line, and the file has no empty BaseType`, () => {
+      const base = data(game)[1];
+      const extra = [...GOOD, ...DISPLAY]; // GGG's list has them all, so only the rule can keep them out
+      const res = w.buildWhitelistFilter(game, { whitelist_gem_names_poe1: [...GOOD, ...DISPLAY], whitelist_gem_names_poe2: [...GOOD, ...DISPLAY] }, base, NS, "", {}, extra);
+      for (const n of DISPLAY) expect(res.text, n).not.toContain(n);
+      const rejected = res.bad_names.filter(([, where]) => where === w.GEM_DISPLAY_WHERE).map(([n]) => n).sort();
+      if (game === "poe1") {
+        expect(rejected).toEqual([...DISPLAY].sort());
+        expect(res.text).toContain('"Vaal Arc"');
+      }
+      expect(res.text).not.toMatch(/BaseType\s*(==)?\s*$/m);
+      expect(res.text).not.toMatch(/BaseType\s*(==)?\s*""\s*$/m);
+    });
+  }
+});

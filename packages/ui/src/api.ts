@@ -18,6 +18,9 @@ export function setAppVersion(v: string): void {
 }
 
 /** the values the UI needs to draw its controls */
+/** true for a gem name the game has no BaseType of (GGG's display text of a variant, an uncut gem of one level). */
+export const gemDisplayText = (n: string): boolean => filterWhitelist.gemDisplayText(n);
+
 export const K = {
   categories: filterGen.WHITELIST_CATEGORIES,
   gem_uncut: filterGen.WHITELIST_GEM_UNCUT,

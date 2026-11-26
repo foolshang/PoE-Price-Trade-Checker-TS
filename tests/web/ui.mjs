@@ -489,6 +489,14 @@ check("PoE1 has no Tablet sub tab", JSON.stringify(await page.locator("#pane-whi
   JSON.stringify(["ไอเท็ม / หมวด", "Gold", "Map", "Gem", "พิมพ์เอง"]));
 await page.click("#subtab-gem");
 check("PoE1 gem names input + autocomplete", await page.locator("#gem-input").isVisible());
+await page.fill("#gem-input", "Vaal Arc (Arc of Oscillating)");
+await page.click("#gem-add");
+check("PoE1: a gem display-text name is refused with a message, not added", (await page.locator("#gem-chips li").count()) === 0 &&
+  (await page.locator("#gem-note").innerText()).includes("ใช้ชื่อ"), await page.locator("#gem-note").innerText());
+await page.fill("#gem-input", "Vaal Arc");
+await page.click("#gem-add");
+check("PoE1: a real gem name is added and the message clears", (await page.locator("#gem-chips li").count()) === 1 && (await page.locator("#gem-note").innerText()) === "");
+await page.locator("#gem-chips li button").click();
 await shot("14_poe1_parts");
 await page.click("#subtab-items");
 await shot("15_poe1_unique");

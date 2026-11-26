@@ -374,10 +374,15 @@ async function buildWhitelistV2(fgCfg: Cfg, gv: string, hubData: any, baseText: 
     const more = res.skipped.length > 8 ? ` … +${res.skipped.length - 8}` : "";
     log(`⚠ ข้าม ${res.skipped.length} ชื่อที่ไม่ยืนยันว่าเป็นชื่อจริงของเกม (ไม่เขียนลงไฟล์): ${shown}${more}`, "warn");
   }
-  if (res.bad_names.length) {
-    const shown = res.bad_names.slice(0, 8).map(([n, where]) => `${n} (${where})`).join(", ");
-    const more = res.bad_names.length > 8 ? ` … +${res.bad_names.length - 8}` : "";
-    log(`⚠ ข้าม ${res.bad_names.length} ชื่อที่รู้ว่าไม่ใช่ชื่อไอเท็ม (เช่น [DNT], INCOMPLETE) ไม่เขียนลงไฟล์: ${shown}${more}`, "warn");
+  const gemText = res.bad_names.filter(([, where]) => where === filterWhitelist.GEM_DISPLAY_WHERE);
+  const badOther = res.bad_names.filter(([, where]) => where !== filterWhitelist.GEM_DISPLAY_WHERE);
+  if (gemText.length) {
+    log(`⚠ ใช้ชื่อ gem ที่เป็นข้อความแสดงผลไม่ได้ (เกมไม่มี BaseType ชื่อนี้) ไม่เขียนลงไฟล์: ${gemText.map(([n]) => n).join(", ")} — ใช้ชื่อฐานแทน เช่น "Vaal Arc"`, "warn");
+  }
+  if (badOther.length) {
+    const shown = badOther.slice(0, 8).map(([n, where]) => `${n} (${where})`).join(", ");
+    const more = badOther.length > 8 ? ` … +${badOther.length - 8}` : "";
+    log(`⚠ ข้าม ${badOther.length} ชื่อที่รู้ว่าไม่ใช่ชื่อไอเท็ม (เช่น [DNT], INCOMPLETE) ไม่เขียนลงไฟล์: ${shown}${more}`, "warn");
   }
   // the settings go into the file too (comment lines), so the Whitelist tab can open and edit it again
   return { mode: "whitelist", generated_section: wlEmbed.embed(res.text, fgCfg, gv, appVersion), base_text: null, count: res.count,

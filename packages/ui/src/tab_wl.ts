@@ -5,7 +5,7 @@
  * (via WebApi); this file only draws it and forwards clicks.
  */
 import type { RowsResult } from "./api.ts";
-import { K } from "./api.ts";
+import { K, gemDisplayText } from "./api.ts";
 import { debounce, esc, h } from "./dom.ts";
 import { S, Ctx } from "./state.ts";
 import { buildStyleEditor, StyleEditor } from "./style_editor.ts";
@@ -429,9 +429,15 @@ export const tabWl = {
           this.setParts({ gem_names: (this.parts as Parts).gem_names });
           draw();
         } }, "×"))));
+      const note = h("div", { class: "hint", id: "gem-note" });
       const add = (): void => {
         const nm = input.value.trim();
         const names = (this.parts as Parts).gem_names;
+        note.textContent = "";
+        if (nm && gemDisplayText(nm)) { // the game has no BaseType of this shape (GGG's display text of a variant / uncut level)
+          note.textContent = `ใช้ชื่อ "${nm}" ไม่ได้ — เกมไม่มี BaseType ชื่อนี้ ให้ใช้ชื่อฐาน (เช่น Vaal Arc)`;
+          return;
+        }
         if (nm && !names.some((x) => x.toLowerCase() === nm.toLowerCase())) {
           names.push(nm);
           this.setParts({ gem_names: names });
@@ -440,7 +446,7 @@ export const tabWl = {
         input.value = "";
       };
       input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); add(); } });
-      gem.append(h("div", { class: "row" }, input, h("button", { type: "button", class: "secondary", id: "gem-add", onclick: add }, "เพิ่ม")), chips);
+      gem.append(h("div", { class: "row" }, input, h("button", { type: "button", class: "secondary", id: "gem-add", onclick: add }, "เพิ่ม")), note, chips);
       draw();
     }
     pane("gem", gem, h("div", { class: "hint" }, "สไตล์ของ Gem = สไตล์ของ tier ที่เลือกข้างบน (แก้ตรงนี้ = เปลี่ยนเฉพาะ Gem)"), styled("Gem", "Gem"));

@@ -532,6 +532,15 @@ export const BAD_NAME_PATTERNS: RegExp[] = [
 /** True for a name that cannot be an item's BaseType (see BAD_NAME_PATTERNS). */
 export const badName = (name: string | null | undefined): boolean => BAD_NAME_PATTERNS.some((p) => p.test(name || ""));
 
+/**
+ * A gem name in the shape GGG's trade list gives to a variant's display text ("Vaal Arc (Arc of Oscillating)") or to an uncut gem of one level
+ * ("Uncut Skill Gem (Level 5)"): the game never has such a BaseType (its base is "Vaal Arc" / "Uncut Skill Gem"), so writing it would make
+ * the game reject the filter. No real gem name has parentheses in GGG's list (PoE1 876 gems, PoE2 905: checked 2026-11-27).
+ */
+export const GEM_DISPLAY_TEXT = /^.+ \([^()]+\)$/;
+export const gemDisplayText = (name: string | null | undefined): boolean => GEM_DISPLAY_TEXT.test(name || "");
+export const GEM_DISPLAY_WHERE = "gem: display text";
+
 export const TABLET_DEFAULT = "T";
 export const TABLET_CATEGORY = "Tablet";
 
@@ -699,7 +708,12 @@ export function buildWhitelistFilter(game: string, cfgIn: Record<string, any> | 
   const skipped = new Map<string, string>();
   const bad = new Map<string, string>();
 
+  const nsNames = knownNames(baseText);
   const usable = (n: string, where: string): boolean => {
+    if (where === "gem" && gemDisplayText(n) && !nsNames.has(n)) { // a name NeverSink itself writes stays allowed
+      if (!bad.has(n)) bad.set(n, GEM_DISPLAY_WHERE);
+      return false;
+    }
     if (badName(n)) {
       if (!bad.has(n)) bad.set(n, where);
       return false;
