@@ -14,22 +14,23 @@
 - **ห้ามแก้ไฟล์ใดๆ ใน `D:\Projects\PoE_Price-Trade_Checker` และ repo `foolshang/PoE-Price-Trade-Checker`
   / `foolshang/PoE-Filter-Generator`** จนกว่า Winai สั่งเป็นรายครั้ง (อ่านอย่างเดียว; รัน Python เดิมเพื่อสร้าง
   golden ได้ แต่ห้ามเขียนอะไรลงโฟลเดอร์นั้น)
-- 3 ตัวใช้ core ชุดเดียวกัน: `apps/checker` (Electron: F4 skill reference + F5 trade + หน้าตั้ง filter),
+- 3 ตัวใช้ core ชุดเดียวกัน: `apps/checker` (Electron: F5 trade + หน้าตั้ง filter),
   `apps/filtergen` (Electron: Filter Generator แยกสำหรับคนทั่วไป), `apps/web` (GitHub Pages, ใช้ core TS ตรงๆ
   ไม่ใช้ Pyodide)
-- **F4 โหมดราคา (OCR) ไม่รวมในโปรแกรมใหม่** (อยู่ใน repo เดิม: `poe_price_trade/ocr/`, `capture.py`, `scan.py`,
-  `motion.py`, `matcher.py`, `normalizer.py`, `repository.py`, `overlay.py`, hover loop ใน `app.py`) — F4 ใหม่ =
-  โหมด skill_ref (`skill_ref.py`, `skill_ref_window.py` ของเดิม)
+- **F4 ไม่มีในโปรแกรมใหม่:** โหมดราคา (OCR) อยู่ใน repo เดิม ไม่ได้แปลงมา และ F4 skill reference (เคยแปลงมา) ถูกถอดออกแล้ว
+  (2026-11-26) เพราะ hub ซึ่งเป็นแหล่งข้อมูลเดียวของมันถูกยุติ — ห้ามเพิ่ม hotkey F4 กลับโดยไม่ได้รับคำสั่ง
 - Title bar (ตั้งแต่ v1.0.0-rc.13 ไม่มีคำว่า "(TypeScript)" แล้ว — ตัดออกจากทุกชื่อที่ผู้ใช้เห็น): Checker = `PoE Price & Trade Checker vX.Y.Z`,
   Filter Generator = `PoE1 & PoE2 Filter Generator vX.Y.Z` (ชื่อภายในยังมี TS: appId, โฟลเดอร์ติดตั้ง `PoE-*-TS`, โฟลเดอร์ config
   `PoePriceTradeTS`/`PoeFilterGenTS`, ชื่อ exe) — `tools/swap-exe.ps1` เทียบ title แบบนี้อยู่แล้ว
 
 ## ข้อมูลภายนอก (ใช้ต่อแบบเดิม ไม่เปลี่ยน)
 
-- ราคา/ข้อมูลเมตา: **poe-data-hub เท่านั้น** (`https://storage.googleapis.com/poe-data-hub`) ห้ามยิง poe.ninja /
-  poe2scout ตรง schema ตัวจริงอยู่ที่ `D:\Projects\Poe_Hub\SPEC.md` (8.1 prices, 8.1a events, 8.1b index.json,
-  8.1c hardcore, 8.2 meta) ห้ามเดา; hub อัปเดตทุก 20 นาที cache TTL 5 นาที
-- Standard / Hardcore Standard ไม่มีราคา (ตั้งใจ) League dropdown = main challenge + HC variant + event ที่เปิดอยู่
+- **poe-data-hub ถูกยุติแล้ว** (Winai ตัดสิน 2026-11-26) หน้า filter (Whitelist) ไม่อ่าน hub เลย: รายชื่อไอเท็ม/หมวด/tier มาจาก
+  NeverSink อย่างเดียว (`filterWhitelist.NEVERSINK_ONLY`) ชื่อที่เขียนลง `BaseType` ต้องมาจากไฟล์ NeverSink ที่เกมโหลดได้จริงเท่านั้น
+  ห้ามเขียนชื่อจาก GGG ตรงๆ (บทเรียน `Curio of Absorption Primordial Fragment`) ที่ยังอ่าน hub อยู่: F5 เท่านั้น — ป้ายราคา/tier ของ mod
+  (`meta/latest.json`) และตารางจับคู่ข้อความ mod (`aliases/latest.json`, มี snapshot ที่ bundle มาเป็นตัวสำรอง) ห้ามยิง poe.ninja / poe2scout ตรง
+- ลีกของ Checker/F5: GGG `trade(2)/data/leagues` (cache บนดิสก์) ลีกหลัก = challenge league แรกในรายชื่อของ GGG (ไม่ใช่ Standard / Hardcore /
+  Ruthless) HC ดูจากคำนำหน้า `HC ` / `Hardcore ` ไม่มีรายการ+ไม่มี cache = ตั้งลีกไม่ได้ (F5 ไม่เปิด trade) ห้ามใช้ชื่อลีกสำรองในโค้ด
 - NeverSink base filter: GitHub (tag/raw) + cache — เหมือน `neversink_source.py`
 - ชื่อไอเท็มจริง: GGG `trade(2)/data/items`, stat id: `trade(2)/data/stats` + snapshot `trade_names_*.json`
 - `mod_meta.json` (tier/money badge, build จาก RePoE ด้วย `tools/build_mod_meta.py` ของเดิม) ไม่เกี่ยวกับ hub

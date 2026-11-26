@@ -153,12 +153,17 @@ League choice on the filter page (all three programs), hub schema guards, `planF
 
 Thread category (PoE1). **1.0.2 prepared, waiting for the e2e of the exes / dry run / tag.** Done: unit, parity, ui, e2e web, real-file test, CHANGELOG, version, both apps built and installed, check-release ok. Open: `test:desktop`, `test:checker`, update rehearsal 1.0.1 -> 1.0.2, Winai's game test, tag when Winai says.
 
+**2026-11-26: the hub is retired (Winai's decision) and the work below is merged into 1.0.2 (committed, not released).** The installed 1.0.2 exes are the build BEFORE this work (Thread only): both apps must be built again and the exe e2e run before any tag.
+- Checker leagues from GGG `trade(2)/data/leagues` (disk cache, stale cache flagged, no league made up when neither answers). Rule for the main league: the first challenge league (not Standard / Hardcore / Ruthless) in GGG's order; PoE2 has two at once today (Forbidden Rites, Runes of Aldur): the first is picked, the other is in the dropdown.
+- Filter pages (Checker, Filter Generator, web) read no hub: lists, categories and tiers from NeverSink alone (`filterWhitelist.NEVERSINK_ONLY`). League box of the Whitelist tab removed. Unique category not offered (its names came from the hub); the filter shows NeverSink's own unique bases at NeverSink's tier and every other unique at the Unique tier (B by default). GGG names are never written (only NeverSink's).
+- F4 skill reference removed (its data came from the hub). F5 stays: it still reads the hub's `meta/latest.json` (mod badges: disk cache) and `aliases/latest.json` (cache, then the bundled snapshot of 2026-10-19, out of date by hundreds of aliases, see history.md).
+- Next (not started, Winai's order): the Unique list from GGG gated by NeverSink, one category at a time; a replacement for the F5 badges / aliases (history.md 2026-11-26 has the findings).
+
 ### After the release (not started)
 
 - **Category "Thread" (PoE1): done, in v1.0.2.** See history.md 2026-11-24 (1) and (2).
 
-- **F4: league-age view and whole-league totals.** Views by league age (days 1-21 / 22-60 / 61+) and the cumulative figures of the whole league. The data exists in the hub's
-  `archive/*.skills.json`, but those files are big (PoE2: about 18 MB gzip, over 120 MB unpacked). To use them the hub must first publish a small summary file; ask the hub for it before any work here.
+- **F4 (league-age view of the skill reference): dropped.** The F4 skill reference itself was removed on 2026-11-26 (the hub is retired).
 - **Generate coordination out of the DOM.** Move the orchestration of Generate in `packages/ui/src/app.ts` (name check, base / hub / names, sound store and `existing`, the call to `WebApi.generate`, delivery) into a function that does not need the DOM, so the apps and the tests call the same one; then delete the copy in `packages/core/test/app_path.ts`.
 
 ## R. Risks found while surveying (details for the phases)

@@ -5,7 +5,7 @@ TypeScript + Electron rewrite of the Python PoE Price & Trade Checker and Filter
 
 | | What | Where |
 |---|---|---|
-| `apps/checker` | PoE Price & Trade Checker (Windows): F5 trade search from the item under the mouse, F4 skill reference, settings (F8), tray, NeverSink notices, built-in Filter Generator page | Releases of this repository |
+| `apps/checker` | PoE Price & Trade Checker (Windows): F5 trade search from the item under the mouse, settings (F8), tray, NeverSink notices, built-in Filter Generator page | Releases of this repository |
 | `apps/filtergen` | PoE1 & PoE2 Filter Generator (Windows) | Releases of `foolshang/PoE-Filter-Generator` |
 | `apps/web` | the Filter Generator as a web page (the same code, no Pyodide) | https://foolshang.github.io/PoE-Filter-Generator/ (the old page: `/legacy/`) |
 | `packages/core` | the logic (filter engine, item parser, stat matching, hub clients); no DOM, no Node-only imports | |

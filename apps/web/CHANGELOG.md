@@ -6,6 +6,7 @@
 ## web-1.0.2 - 2026-11-24
 
 - **Thread category (PoE1 3.30):** Threads are now a category of their own, apart from Fragment / Currency. Anyone who set a tier for the whole Fragment or Currency category must set the Thread category again; the default is A, as NeverSink has it.
+- **No hub any more:** the item lists and categories of the Whitelist tab come from NeverSink alone. The "League" box of the tab is gone (the lists did not depend on the league). A category with no name in NeverSink is hidden, and the **Unique** category is not offered yet: a unique that NeverSink does not tier is shown at tier B (or at the tier set for the whole Unique category). A tier set for a single unique earlier is kept in the settings but has no effect for now. The PoE1 gem box has no suggestion list any more; type the name.
 
 ## web-1.0.1 - 2026-11-14
 
