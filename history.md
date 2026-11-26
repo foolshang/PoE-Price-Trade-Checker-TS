@@ -5,6 +5,17 @@
 
 ---
 
+## 2026-11-27 (1) - closing the hub-retirement round before the in-game test (committed, no push / tag / release)
+
+- **Gem names the player types:** a name in GGG's display-text shape (`Vaal Arc (Arc of Oscillating)`, PoE2 `Uncut Skill Gem (Level 5)`) is refused (`filterWhitelist.gemDisplayText`, applied to typed gem names only, it removes names and adds none): the Whitelist tab says so when it is added, Generate logs it. GGG's gem list (PoE1 876, PoE2 905, fetched 2026-11-27): 50 PoE1 entries have a `text` that differs from the real base (`type`), all `Vaal ...` variants (alt_x / alt_y); 42 PoE2 gem `type`s are `Uncut ... Gem (Level N)`. No real gem name has parentheses. NeverSink itself writes `Thaumaturgic Flux (Level N)` (PoE2 currency) and `Map (Tier N)`, which are not gems and stay allowed. The names set also holds 611 PoE1 / 78 PoE2 `(Legacy)` names (not gems; they reach a BaseType only if typed in the free-name box, unchanged).
+- **parity:check against the real Python original:** 5557 cases give the committed goldens (original 8d14eeb), goldens untouched. The TS parity test skips two groups (`GONE_GROUPS`): `item-league` (240 test entries) and `item-skill` (200).
+- **vitest count 6470 -> 6030 passed (measured by running both commits, `689fe7f` and now; 3 pending in both):** parity groups skipped 440 (240 item-league + 200 item-skill); `ui/test/leagues.test.ts` deleted 25 (the hub league dropdown logic); `hub_schema.test.ts` 10 (prices / index / gems schema); `net_clients.test.ts` 7 lost + 1 new (hub get_prices / get_index / get_league_files); `guard.test.ts` 5 allow-cases of hub URLs -> 3 refuse-cases; `config.test.ts` F9->F4 migration replaced by a retired-key test (1 for 1); new `ggg_leagues.test.ts` 25 and `wl_neversink_only.test.ts` 18 (15 + 3 gem). 6470 - 440 - 25 - 10 - 6 - 2 + 43 = 6030.
+- **Bundled aliases snapshot refreshed from the hub (fetched 2026-11-27, generated_at 2026-11-23T11:37Z, schema_version 1):** PoE1 aliases 1967 -> 2866, stat_aliases 269 -> 154, stat_groups 284 -> 153; PoE2 130 -> 773, 28 -> 35, 28 -> 35. One EE2 parity expectation moved (`Bow Attacks fire an additional Arrow` now resolves). A disk cache of the hub's file, when it exists, still wins over the bundled snapshot.
+- **Build:** both apps rebuilt (version 1.0.2), installed over the old ones, title bars and startup logs checked. Config backups in `D:\Projects\PoE_config_backup_20261127` (outside the repo). The only change the new builds made to the configs: `hotkey_scan` removed.
+- **Not run:** `test:desktop`, `test:checker` (waiting for Winai). Nothing pushed, tagged or released.
+
+---
+
 ## 2026-11-26 (1) - the hub is retired: Checker leagues from GGG, filter pages on NeverSink alone, F4 removed (committed, no push / tag / release)
 
 - **Decision by Winai:** poe-data-hub is retired; option "NeverSink alone first, GGG filtered by NeverSink later (uniques first)"; Checker leagues first; F4 dropped; F5 kept; all merged into the 1.0.2 that is not released yet.
