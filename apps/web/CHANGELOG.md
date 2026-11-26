@@ -7,6 +7,8 @@
 
 - **Thread category (PoE1 3.30):** Threads are now a category of their own, apart from Fragment / Currency. Anyone who set a tier for the whole Fragment or Currency category must set the Thread category again; the default is A, as NeverSink has it.
 - **No hub any more:** the item lists and categories of the Whitelist tab come from NeverSink alone. The "League" box of the tab is gone (the lists did not depend on the league). A category with no name in NeverSink is hidden, and the **Unique** category is not offered yet: a unique that NeverSink does not tier is shown at tier B (or at the tier set for the whole Unique category). A tier set for a single unique earlier is kept in the settings but has no effect for now. The PoE1 gem box has no suggestion list any more; type the name.
+- **Hidden categories:** a category NeverSink has no name for (Artifact in both games, and any other empty list) is hidden. A tier set for it earlier stays in the settings with no effect.
+- **Typed gem names in a display-text shape are refused:** "Vaal Arc (Arc of Oscillating)" or "Uncut Skill Gem (Level 5)" have no BaseType in the game, so they are not written; the tab says why when you add one and Generate logs it. Use the base name (e.g. Vaal Arc).
 
 ## web-1.0.1 - 2026-11-14
 
