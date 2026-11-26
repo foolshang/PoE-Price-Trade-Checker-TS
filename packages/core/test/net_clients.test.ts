@@ -1,4 +1,4 @@
-/** hub_client league routing / chaos value (test_hub_client.py) and the NeverSink release tag (test_neversink_source.py; the base filter fetch is tested in packages/ui/test) */
+/** hub_client (meta) and the NeverSink release tag (test_neversink_source.py; the base filter fetch is tested in packages/ui/test) */
 import { describe, expect, it } from "vitest";
 import { HttpError, HttpPort, hubClient, neversinkSource } from "../src/index.ts";
 
@@ -20,59 +20,17 @@ const DOWN = http(() => new Error("network down"));
 
 // ------------------------------------------------------------------------------------------------ hub_client
 
-const index = (over: Record<string, any> = {}) => ({
-  schema_version: 1, generated_at: "2026-07-13T15:32:25Z",
-  main: { league: "Mirage", path: "poe1/prices/latest.json", generated_at: "2026-07-13T15:30:41Z" }, events: [],
-  hardcore: { league: "Hardcore Mirage", path: "poe1/prices/hardcore/latest.json", generated_at: "2026-07-13T15:32:21Z" }, ...over,
-});
-
 describe("hub_client", () => {
-  it("get_league_files with hardcore and an event", async () => {
-    const idx = index({ events: [{ league: "Ancestors", path: "poe1/prices/events/ancestors.json", generated_at: "2026-07-13T15:31:33Z" }] });
-    const result = await new hubClient.HubClient(http(() => JSON.stringify(idx))).getLeagueFiles("poe1");
-    expect(result.main).toEqual({ league: "Mirage", path: "poe1/prices/latest.json" });
-    expect(result.hardcore).toEqual({ league: "Hardcore Mirage", path: "poe1/prices/hardcore/latest.json" });
-    expect(result.events).toEqual([{ league: "Ancestors", path: "poe1/prices/events/ancestors.json" }]);
-  });
-
-  it("a null hardcore falls back to null", async () => {
-    const result = await new hubClient.HubClient(http(() => JSON.stringify(index({ hardcore: null })))).getLeagueFiles("poe2");
-    expect(result.hardcore).toBeNull();
-    expect(result.main.league).toBe("Mirage");
-  });
-
-  it("an unavailable index falls back to the latest.json league field", async () => {
-    const h = http((url) => {
-      if (url.endsWith("index.json")) return new HttpError(404, url);
-      expect(url.endsWith("poe2/prices/latest.json")).toBe(true);
-      return JSON.stringify({ schema_version: 2, league: "Runes of Aldur", currency: [], items: [] });
-    });
-    const result = await new hubClient.HubClient(h).getLeagueFiles("poe2");
-    expect(result.main).toEqual({ league: "Runes of Aldur", path: "poe2/prices/latest.json" });
-    expect(result.hardcore).toBeNull();
-    expect(result.events).toEqual([]);
-  });
-
-  it("totally unreachable returns a null league", async () => {
-    const result = await new hubClient.HubClient(DOWN).getLeagueFiles("poe1");
-    expect(result.main.league).toBeNull();
-    expect(result.hardcore).toBeNull();
-    expect(result.events).toEqual([]);
-  });
-
-  it("get_index returns null on failure, not a throw", async () => expect(await new hubClient.HubClient(DOWN).getIndex("poe1")).toBeNull());
-
-  it("get_prices fetches the exact path", async () => {
+  it("get_meta fetches the exact path, and says what failed (a hub HTTP error, a machine that is offline) without throwing", async () => {
     const h = http(() => JSON.stringify({ schema_version: 2, league: "Mirage" }));
-    const data = await new hubClient.HubClient(h).getPrices("poe1/prices/hardcore/latest.json");
-    expect(h.urls).toEqual(["https://storage.googleapis.com/poe-data-hub/poe1/prices/hardcore/latest.json"]);
+    const data = await new hubClient.HubClient(h).getMeta("poe1");
+    expect(h.urls).toEqual(["https://storage.googleapis.com/poe-data-hub/poe1/meta/latest.json"]);
     expect(data.league).toBe("Mirage");
+    const warns: string[] = [];
+    expect(await new hubClient.HubClient(http((u) => new HttpError(404, u)), (m) => warns.push(m)).getMeta("poe2")).toBeNull();
+    expect(warns.join(" ")).toContain("hub HTTP 404");
+    expect(await new hubClient.HubClient(DOWN).getMeta("poe1")).toBeNull();
   });
-
-  it("a hub HTTP error says so", async () => {
-    await expect(new hubClient.HubClient(http((u) => new HttpError(404, u))).getPrices("x.json")).rejects.toThrow("hub HTTP 404");
-  });
-
 });
 
 // ------------------------------------------------------------------------------------------------ neversink_source
