@@ -6,10 +6,8 @@ import https from "node:https";
 import path from "node:path";
 import zlib from "node:zlib";
 import { FIXTURES } from "./harness.mjs";
-import { leagueKind, leagueVariant } from "../web/league_fixture.mjs";
 
 const gz = (f) => zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, f))).toString("utf-8");
-const withSchema = (text) => JSON.stringify({ schema_version: 2, ...JSON.parse(text) });
 const CERTS = path.join(import.meta.dirname, "certs");
 
 /** GGG's stats payload ({result:[{id, entries:[{id,text}]}]}) from the flat list of the fixtures */
@@ -32,8 +30,6 @@ export function fixtureData() {
   const names = { poe1: JSON.parse(gz("trade_names_poe1.json.gz")), poe2: JSON.parse(gz("trade_names_poe2.json.gz")) };
   const payload = (list) => JSON.stringify({ result: [{ id: "all", label: "all", entries: list.map((name) => ({ name })) }] });
   return {
-    // the fixture is the hub's items only; the real file carries schema_version 2 (the program ignores a prices file without it)
-    hub: { poe1: withSchema(gz("hub_poe1.json.gz")), poe2: withSchema(gz("hub_poe2.json.gz")) },
     ns: {
       poe1: fs.readFileSync(path.join(FIXTURES, "neversink_poe1_s2.filter"), "utf-8"),
       poe2: fs.readFileSync(path.join(FIXTURES, "neversink_poe2_s2.filter"), "utf-8"),
@@ -43,7 +39,7 @@ export function fixtureData() {
     names,
     checker: Object.fromEntries(["poe1", "poe2"].map((g) => [g, {
       stats: statsPayload(JSON.parse(gz(`gstats_${g}.json.gz`))), items: gz(`gitems_${g}.json.gz`), meta: gz(`hub_meta_${g}.json.gz`),
-      leagues: gz(`hub_league_index_${g}.json.gz`), skills: JSON.parse(gz(`hub_skills_${g}.json.gz`)),
+      skills: JSON.parse(gz(`hub_skills_${g}.json.gz`)),
     }])),
   };
 }
@@ -64,13 +60,10 @@ export async function fakeInternet(data = fixtureData(), { tag = "v-test" } = {}
     if (host === "storage.googleapis.com") {
       const m = req.url.match(/poe-data-hub\/(poe[12])\/(.*)$/);
       if (state.hubDown) return send(503, "down");
-      if (m && m[2] === "prices/latest.json") return send(200, data.hub[m[1]], "application/json");
+      if (m && /^prices\//.test(m[2])) return send(404, "not found"); // the filter pages do not read the hub's prices any more (the call is in state.calls: a test can say there was none)
       if (m) {
         const c = data.checker[m[1]];
         const path = m[2];
-        if (path === "prices/index.json") return send(state.noLeagueIndex ? 404 : 200, state.noLeagueIndex ? "not found" : (state.leagueIndex?.[m[1]] ?? c.leagues), "application/json");
-        const kind = leagueKind(path);
-        if (kind) return send(200, withSchema(leagueVariant(gz(`hub_${m[1]}.json.gz`), kind).text), "application/json");
         if (path === "meta/latest.json") return send(200, c.meta, "application/json");
         if (path === "skills/index.json") return send(200, JSON.stringify(state.skillsIndex ?? c.skills.index), "application/json");
         if (path === "skills/dictionary.json") return send(200, JSON.stringify(c.skills.dictionary), "application/json");

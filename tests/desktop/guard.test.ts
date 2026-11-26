@@ -20,17 +20,14 @@ describe("file names the page may use", () => {
 
 describe("addresses the page may read", () => {
   it.each([
-    "https://storage.googleapis.com/poe-data-hub/poe1/prices/latest.json",
-    "https://storage.googleapis.com/poe-data-hub/poe2/gems.json",
-    "https://storage.googleapis.com/poe-data-hub/poe1/prices/index.json", // the league dropdown: the index and the league files it names
-    "https://storage.googleapis.com/poe-data-hub/poe1/prices/hardcore/latest.json",
-    "https://storage.googleapis.com/poe-data-hub/poe2/prices/events/runes-of-aldur.json",
     "https://api.github.com/repos/NeverSinkDev/NeverSink-Filter/releases/latest",
     "https://raw.githubusercontent.com/NeverSinkDev/NeverSink-Filter-for-PoE2/0.10.4a/NeverSink%27s%20filter%20-%202-SEMI-STRICT.filter",
   ])("allows %s", (u) => {
     expect(isAllowedUrl(u)).toBe(true);
   });
   it.each([
+    "https://storage.googleapis.com/poe-data-hub/poe1/prices/latest.json", "https://storage.googleapis.com/poe-data-hub/poe2/gems.json", // (the hub is not read by the filter pages any more)
+    "https://storage.googleapis.com/poe-data-hub/poe1/prices/index.json",
     "http://storage.googleapis.com/poe-data-hub/poe1/prices/latest.json", "https://storage.googleapis.com/other-bucket/x.json",
     "https://storage.googleapis.com/poe-data-hub/poe2/prices/events/%2e%2e/%2e%2e/%2e%2e/%2e%2e/other/x.json", "https://storage.googleapis.com/poe-data-hub/../other/x.json", "https://storage.googleapis.com/poe-data-hub/%2e%2e/other/x",
     "https://api.github.com/repos/torvalds/linux/releases/latest", "https://api.github.com.evil.com/repos/NeverSinkDev/x",

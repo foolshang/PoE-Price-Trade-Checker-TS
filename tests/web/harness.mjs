@@ -5,10 +5,8 @@ import http from "node:http";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { leagueKind, leagueVariant } from "./league_fixture.mjs";
 
 export const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPO = path.resolve(HERE, "..", "..");
@@ -46,9 +44,6 @@ export async function launchBrowser() {
   try { return await chromium.launch(launchOptions()); } catch (e) { return chromium.launch({ headless: true }); }
 }
 
-const gz = (f) => zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, f))).toString("utf-8");
-// the fixture is the hub's items only; the real file carries schema_version 2 (the page ignores a prices file without it)
-const hubPrices = (g) => JSON.stringify({ schema_version: 2, ...JSON.parse(gz(`hub_${g}.json.gz`)) });
 const CORS = { "Access-Control-Allow-Origin": "*" };
 
 /** Answer every call to another site from local fixtures. `calls` collects what the page asked for. */
@@ -64,20 +59,9 @@ export async function routeNetwork(context, calls = []) {
     route.fulfill({ status: 200, contentType: "text/plain; charset=utf-8", headers: CORS,
       body: fs.readFileSync(path.join(FIXTURES, `neversink_${g}_s2.filter`), "utf-8") });
   });
+  // the filter page does not read the hub at all: any request to it is recorded ("hub:<path>") so a test can say there was none, and fails
   await context.route(/^https:\/\/storage\.googleapis\.com\/poe-data-hub\//, (route) => {
-    const url = route.request().url();
-    const m = url.match(/poe-data-hub\/(poe[12])\/(.*)$/);
-    calls.push("hub:" + (m ? m[1] + "/" + m[2] : url));
-    if (m && m[2] === "prices/latest.json") {
-      return route.fulfill({ status: 200, contentType: "application/json", headers: CORS, body: hubPrices(m[1]) });
-    }
-    if (m && m[2] === "prices/index.json") {
-      return route.fulfill({ status: 200, contentType: "application/json", headers: CORS, body: gz(`hub_league_index_${m[1]}.json.gz`) });
-    }
-    const kind = m && leagueKind(m[2]);
-    if (kind) { // the hardcore / event file: the main one with one item changed (league_fixture.mjs)
-      return route.fulfill({ status: 200, contentType: "application/json", headers: CORS, body: JSON.stringify({ schema_version: 2, ...JSON.parse(leagueVariant(gz(`hub_${m[1]}.json.gz`), kind).text) }) });
-    }
+    calls.push("hub:" + route.request().url());
     route.fulfill({ status: 404, contentType: "text/plain", headers: CORS, body: "not found" });
   });
 }

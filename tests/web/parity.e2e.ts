@@ -1,11 +1,10 @@
 // @ts-nocheck
 /**
  * The built page, run in a real browser, against the original and against the core:
- *  A) the golden of the ORIGINAL (tests/parity/golden): NeverSink tab and Whitelist tab, both games - the file the page
- *     downloads equals the original's file byte for byte (line ends are CRLF in the download, LF in the golden; the settings
- *     line block differs only in the recorded app name, so it is compared decoded, without `app`).
- *  B) the core (which is proven equal to the original): 12 random whitelist settings per game through the whole page (settings
- *     in localStorage -> generate -> download) give exactly the core's file for the same settings, app name included.
+ *  A) the golden of the ORIGINAL (tests/parity/golden): the NeverSink tab, both games - the file the page downloads equals the
+ *     original's file byte for byte (line ends are CRLF in the download, LF in the golden).
+ *  B) the core, in the NeverSink-only mode the page runs in (no hub): 12 random whitelist settings per game through the whole page
+ *     (settings in localStorage -> generate -> download) give exactly the core's file for the same settings, app name included.
  * Run: npm run test:e2e (needs apps/web/dist: npm run web:build)
  */
 import fs from "node:fs";
@@ -13,7 +12,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { createHash } from "node:crypto";
 import { describe, expect, it, beforeAll, afterAll } from "vitest";
-import { WlModel, filterCore, wlEmbed } from "../../packages/core/src/index.ts";
+import { WlModel, filterCore, filterWhitelist } from "../../packages/core/src/index.ts";
 import { fixture } from "../parity/runner.ts";
 import { FIXTURES, launchBrowser, routeNetwork, startServer } from "./harness.mjs";
 
@@ -22,11 +21,8 @@ const GOLDEN = path.join(ROOT, "tests", "parity", "golden");
 const APP = "web-" + JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf-8")).version;
 const golden = (g) => JSON.parse(fs.readFileSync(path.join(GOLDEN, g + ".json"), "utf-8"));
 const cases = (g) => JSON.parse(fs.readFileSync(path.join(ROOT, "tests", "parity", "cases", g + ".json"), "utf-8"));
-const goldenText = (name) => zlib.gunzipSync(fs.readFileSync(path.join(GOLDEN, "texts", name + ".txt.gz"))).toString("utf-8");
 const sha = (s) => createHash("sha256").update(Buffer.from(s, "utf-8")).digest("hex");
-const MARK = wlEmbed.MARK;
 const lf = (t) => t.replace(/\r\n/g, "\n");
-const stripBlob = (t) => lf(t).split("\n").filter((l) => !l.startsWith(MARK)).join("\n");
 const names = (g) => JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, `trade_names_${g}.json.gz`))).toString("utf-8"));
 
 let browser, srv, url;
@@ -63,18 +59,6 @@ async function run(game, cfg, mode) {
   return text;
 }
 
-// the model keeps the rarities of a typed name in the canonical order; the original's golden settings hold the order they were set in
-const embedded = (t) => {
-  const e = wlEmbed.extract(lf(t));
-  delete e.app;
-  // the Thread list (poe1) is new in this program: the original's golden never records it (intended difference, history.md 2026-11-24)
-  for (const k of Object.keys(e.cfg)) if (Array.isArray(e.cfg[k])) e.cfg[k] = e.cfg[k].filter((x) => x !== "Thread");
-  for (const k of Object.keys(e.cfg)) {
-    if (k.startsWith("whitelist_custom_")) e.cfg[k] = e.cfg[k].map((x) => ({ ...x, rarities: [...x.rarities].sort() }));
-  }
-  return e;
-};
-
 describe("A) the golden of the original", () => {
   const tierGolden = golden("tier");
   const tierCases = cases("tier").filter((c) => /-s2-none-(noq|q_color|q_game_sound|q_empty|q_file_sound)$/.test(c.id));
@@ -83,17 +67,8 @@ describe("A) the golden of the original", () => {
     expect(text.includes("\r\r\n")).toBe(false);
     expect(sha(lf(text))).toBe(tierGolden[c.id].result.file.$text);
   }, 60000);
-
-  for (const [group, game] of [["wlrand-poe1", "poe1"], ["wlrand-poe2", "poe2"]]) {
-    it(`Whitelist tab ${game}: ${group}/001-build equals the original's file (settings block compared decoded)`, async () => {
-      const id = `${group}/001-build`;
-      const c = cases(group).find((x) => x.id === id);
-      const want = goldenText(`${group}__001-build.file`);
-      const text = await run(game, c.args.cfg, "whitelist");
-      expect(stripBlob(text)).toBe(stripBlob(want));
-      expect(embedded(text)).toEqual(embedded(want));
-    }, 60000);
-  }
+  // (the Whitelist tab is no longer compared with the original's golden: the page has no hub, so its lists are NeverSink's alone - an intended
+  // difference. The golden of the original with a hub is still proven for the core by tests/parity; section B proves the page equals the core.)
 });
 
 describe("B) the core, through the whole page", () => {
@@ -106,10 +81,10 @@ describe("B) the core, through the whole page", () => {
       const saved = c.args.cfg;
       // the page merges its model's settings; its model has the lists loaded, so the lists it records (wl_lists_*) are the ones of the data
       const pageModel = WlModel.fromConfig(structuredClone(saved), game);
-      pageModel.setData(fixture(`fx:hub_${game}`), fixture(`fx:ns_${game}_s2`), fixture(`fx:names_${game}`));
+      pageModel.setData(filterWhitelist.NEVERSINK_ONLY, fixture(`fx:ns_${game}_s2`), fixture(`fx:names_${game}`));
       const asPage = { ...saved, ...pageModel.toConfig({}) };
       const res = await filterCore.buildFilterText(asPage, game, {
-        hubData: fixture(`fx:hub_${game}`), baseText: fixture(`fx:ns_${game}_s2`), extraNames: fixture(`fx:names_${game}`), appVersion: APP, log: () => {},
+        hubData: filterWhitelist.NEVERSINK_ONLY, baseText: fixture(`fx:ns_${game}_s2`), extraNames: fixture(`fx:names_${game}`), appVersion: APP, log: () => {},
         copySoundsFn: (m) => Object.fromEntries(Object.entries(m).filter(([, v]) => v).map(([k, v]) => [k, filterCore.safeSoundName(v.split(/[\\/]/).pop())[0]])),
       });
       const want = filterCore.composeFilterBody(res.generated_section, res.base_text);

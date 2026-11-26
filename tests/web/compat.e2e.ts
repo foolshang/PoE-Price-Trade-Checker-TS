@@ -18,9 +18,7 @@ import { PICKER_STUBS, launchOptions, routeNetwork, startServer, DIST } from "./
 const OLD_REPO = process.env.OLD_REPO || "D:/Projects/PoE_Price-Trade_Checker";
 const OLD_WEB = path.join(OLD_REPO, "web");
 const OLD_PYODIDE = path.join(OLD_REPO, "tests", "web_ui", "node_modules", "pyodide");
-const MARK = wlEmbed.MARK;
 const lf = (t) => t.replace(/\r\n/g, "\n");
-const stripBlob = (t) => lf(t).split("\n").filter((l) => !l.startsWith(MARK)).join("\n");
 const appOf = (t) => wlEmbed.extract(lf(t)).app;
 const settingsOf = (t) => { const e = wlEmbed.extract(lf(t)); return e.cfg; };
 
@@ -141,7 +139,12 @@ describe("settings made in the Pyodide page are there in the new page", () => {
     const parts = await page.evaluate(() => JSON.parse(JSON.stringify(window.PFG.api.wlParts())));
     expect(parts).toEqual(state.oldParts);
     const rows = await page.evaluate(() => window.PFG.api.wlRows("Currency", "").rows.map((r) => [r.key, r.tier, r.user_set, r.stack]));
-    expect(rows).toEqual(state.oldRows);
+    // the lists are NeverSink's alone now (the old page also had the hub's): a name both have is in the same state; the Currency list is
+    // not the same set of names any more (the finer categories are read from NeverSink's types)
+    const now = new Map(rows.map((r) => [r[0], r]));
+    const both = state.oldRows.filter((r) => now.has(r[0]));
+    expect(both.length).toBeGreaterThan(30);
+    expect(both.filter((r) => JSON.stringify(now.get(r[0])) !== JSON.stringify(r))).toEqual([]);
     // the NeverSink tab
     expect(await page.inputValue('#pane-tier input[aria-label="ชื่อ filter"]')).toBe("old-ns");
     expect(await page.inputValue('#pane-tier select[aria-label="NeverSink Strictness"]')).toBe("3");
@@ -185,7 +188,8 @@ describe("settings made in the Pyodide page are there in the new page", () => {
       return out;
     });
     expect(now["old-ns.filter"]).toBe(state.oldFolder["old-ns.filter"]); // the NeverSink file: every byte
-    expect(stripBlob(now["old-wl.filter"])).toBe(stripBlob(state.oldFolder["old-wl.filter"]));
+    // (the whitelist file is not the old page's byte for byte any more: its lists are NeverSink's alone, no hub; the settings it records are)
+    expect(now["old-wl.filter"]).toContain("# hide everything else");
     expect(settingsOf(now["old-wl.filter"])).toEqual(settingsOf(state.oldFolder["old-wl.filter"]));
     expect(appOf(state.oldFolder["old-wl.filter"])).toMatch(/^web-0\./);
     expect(appOf(now["old-wl.filter"])).toMatch(/^web-1\./);

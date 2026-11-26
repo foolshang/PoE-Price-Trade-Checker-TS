@@ -494,15 +494,16 @@ describe("L) the copy button", () => {
 });
 
 describe("K) offline", () => {
-  it("hub and GGG down: the lists still load from NeverSink, names fall back to the snapshot", async () => {
+  it("GGG down: the lists still load from NeverSink, names fall back to the snapshot; the hub is never asked for anything", async () => {
     const sbx = sandbox();
     const inet = await fakeInternet(data);
     inet.state.hubDown = true;
     inet.state.gggDown = true;
     const { page } = await start(sbx, { inet });
     const log = await page.locator("#log").innerText();
-    expect(log).toContain("ดึง hub ไม่ได้");
+    expect(log).not.toContain("ดึง hub ไม่ได้");
     expect(log).toContain("snapshot");
+    expect(inet.calls().filter((u) => u.includes("poe-data-hub"))).toEqual([]);
     await inet.close();
   }, 120000);
 });

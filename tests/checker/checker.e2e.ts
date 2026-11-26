@@ -428,7 +428,9 @@ describe("E) the original's config is read once, its files are never written", (
     expect(importLog).toMatch(/ไม่นำเข้า \(โหมดราคา\/OCR ที่โปรแกรมนี้ไม่มี\): f4_mode, overlay_opacity, price_offset_px, match_threshold, currency_unit/);
     expect(importLog).toContain("ไม่รู้จัก: junk_key");
     expect(await page.locator("#game-poe1").getAttribute("aria-pressed")).toBe("true");
-    expect(await leagueOf(page)).toBe("Allflame"); // auto_league false: the saved league is kept (it is in the hub's list or added)
+    // auto_league false keeps the saved league only when GGG's list still has it; "Allflame" ended long ago, so it is replaced by the main league (said in the Status)
+    expect(await leagueOf(page)).toBe("Covens");
+    expect(await logText(page)).toContain('league "Allflame" ไม่อยู่ในรายชื่อของ GGG แล้ว');
     expect(await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered("F4"))).toBe(true); // the old F9 became F4
     await wait(800);
     await app.close();

@@ -343,7 +343,7 @@ describe.skipIf(need.skip)("B) the installed program updates itself from a local
     const { app, page, sbx, feed } = await begin(settings);
     await page.locator("#update-bar").waitFor({ state: "visible", timeout: 60000 });
     expect(exes(feed)).toBe(0);
-    // The program checks the saved league against the hub's live list at start and replaces one that has ended ("Allflame" is long
+    // The program checks the saved league against GGG's live list at start and replaces one that has ended ("Allflame" is long
     // gone), whatever the update does. So the league is compared with the one saved BEFORE 'update now', not with the seed.
     const before = JSON.parse(fs.readFileSync(path.join(sbx.checkerDir, "config.json"), "utf-8"));
     const old = pids();

@@ -54,7 +54,7 @@ export interface DesktopApi {
   /** settings / cache keys (written to the app's own files by the main process) */
   storeSet(key: string, value: string): void;
   storeDel(key: string): void;
-  /** the network, for the few hosts the page needs (hub, NeverSink on GitHub) */
+  /** the network, for the one host the page needs (NeverSink on GitHub) */
   httpGet(url: string, headers?: Record<string, string>): Promise<{ ok: boolean; status: number; text: string }>;
   /** GGG's trade item names (7-day cache on disk); null when unavailable */
   tradeNames(game: GameId): Promise<string[] | null>;

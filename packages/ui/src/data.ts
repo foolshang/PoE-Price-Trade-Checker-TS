@@ -1,22 +1,15 @@
 /**
- * Where the data comes from: NeverSink (GitHub: release tag + raw file, cached in localStorage), the hub (item names,
- * Google Cloud Storage, CORS set for this site), the real item names (the snapshot shipped with the page:
- * data/trade_names_<game>.json), the gem list (poe1). The localStorage keys are the ones the Pyodide page used.
+ * Where the data comes from: NeverSink (GitHub: release tag + raw file, cached in localStorage) and the real item names (the snapshot
+ * shipped with the page: data/trade_names_<game>.json; the desktop apps read GGG's list live). The localStorage keys are the ones the
+ * Pyodide page used. Nothing here reads the poe-data-hub any more.
  */
-import { hubClient, hubSchema, tradeNames } from "@poe/core";
-import { isPricesPath, mainPath } from "./leagues.ts";
+import { tradeNames } from "@poe/core";
 import { platform } from "./platform.ts";
 import { S } from "./state.ts";
 import { readJson, store } from "./storage.ts";
 
-/**
- * The hub's CORS header allows only https://foolshang.github.io, so a page served from localhost reaches it through a proxy of
- * the dev / preview server (`npm run web:local` builds with VITE_HUB_BASE=/__hub); the deployed page uses the hub directly.
- */
-const HUB: string = (import.meta as any).env?.VITE_HUB_BASE || hubClient.HUB_BASE_URL;
 const KEY_NS = "poeFilterGen.ns.";
 const NS_CHECK_HOURS = 24;
-const hubCache: Record<string, { data: any; at: number }> = {};
 
 export async function fetchText(url: string, label: string, headers?: Record<string, string>): Promise<string> {
   let res: { ok: boolean; status: number; text: string };
@@ -31,31 +24,6 @@ export async function fetchText(url: string, label: string, headers?: Record<str
   }
   if (!res.ok) throw new Error(`${label} HTTP ${res.status}: ${url}`);
   return res.text;
-}
-
-/**
- * The hub's prices file of a league (kept 5 minutes, like the hub's own cache header). `path` is the file of that league (from the index; default:
- * the main league's latest.json). The cache is by path: the answer for one league is never given for another. Throws when the file cannot be had
- * or its schema_version is not the one expected (the caller then has no hub list).
- */
-export async function getHub(g: string, path: string = mainPath(g)): Promise<any> {
-  if (!isPricesPath(g, path)) throw new Error(`hub path not allowed: ${path}`);
-  const c = hubCache[path];
-  if (c && Date.now() - c.at < 5 * 60 * 1000) return c.data;
-  const url = `${HUB}/${path}`;
-  const text = await fetchText(url, "hub");
-  let data: any;
-  try {
-    data = JSON.parse(text);
-  } catch (e) {
-    throw new Error(`hub fetch failed (${url}): ${(e as Error).message}`);
-  }
-  // a schema this page does not know is read like a hub that could not be reached (the caller shows no hub list)
-  if (!hubSchema.checkSchema(data, hubSchema.PRICES_SCHEMA_VERSION, path, (m) => console.warn(m), "treated as not loaded")) {
-    throw new Error(`hub schema mismatch: ${url}`);
-  }
-  hubCache[path] = { data, at: Date.now() };
-  return data;
 }
 
 /**
@@ -79,19 +47,6 @@ export async function getNames(g: string, base = "./"): Promise<{ names: string[
   } catch {
     return null;
   }
-}
-
-let gemAll: string[] | null = null;
-export async function getGemNames(g: string): Promise<string[]> {
-  if (g !== "poe1") return [];
-  if (gemAll) return gemAll;
-  try {
-    const payload = hubSchema.gemsPayload(JSON.parse(await fetchText(`${HUB}/${g}/gems.json`, "gems")), `${g}/gems.json`, (m) => console.warn(m));
-    gemAll = payload ? S.api.gemNames(payload) : [];
-  } catch {
-    gemAll = [];
-  }
-  return gemAll;
 }
 
 // ---- NeverSink base filter: same flow as neversink_source.fetchBaseFilter, cache = localStorage ----

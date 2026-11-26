@@ -3,7 +3,7 @@
  * Settings use the same keys as the desktop config["filter_gen"], kept in localStorage (the same key as the Pyodide page).
  */
 import { APP_VERSION } from "./api.ts";
-import { fetchBase, getHub, getNames } from "./data.ts";
+import { fetchBase, getNames } from "./data.ts";
 import { $, $$, debounce, h, log, logAll, saveBlob } from "./dom.ts";
 import { FS, Download, packDownload, sounds, writeToFolder } from "./files.ts";
 import { openFilter } from "./open_filter.ts";
@@ -55,7 +55,7 @@ const changed = (): void => {
   persist();
 };
 
-// ---------------------------------------------------------------- lists (hub + NeverSink s2 + real names)
+// ---------------------------------------------------------------- lists (NeverSink s2 + real names)
 async function loadLists(force: boolean): Promise<void> {
   if (loadingLists) { // (the game changed while it ran: its answer is not used, this load is done after it)
     reloadAgain = force || reloadAgain === "force" ? "force" : "yes";
@@ -65,21 +65,20 @@ async function loadLists(force: boolean): Promise<void> {
   const g = game;
   let stale = false;
   try {
-    log("⟳ โหลดรายการ whitelist (hub + NeverSink)…", "info");
+    log("⟳ โหลดรายการ whitelist (NeverSink)…", "info");
     tabWl.setLoading(true);
-    let hub = null, base: string | null = null, tag: string | null = null, names: string[] | null = null, from = "";
-    try { hub = await getHub(g); } catch (e: any) { log(`⚠ ดึง hub ไม่ได้: ${e.message}`, "warn"); }
+    let base: string | null = null, tag: string | null = null, names: string[] | null = null, from = "";
     try { [base, tag] = await fetchBase(g, 2, !!force); } catch (e: any) { log(`⚠ ดึง NeverSink base filter ไม่ได้: ${e.message}`, "warn"); }
     if (!base) log("⚠ ไม่มี NeverSink base filter (GitHub ล่ม + ไม่มี cache) — รายการ tier เริ่มต้นไม่ครบ", "warn");
     const n = await getNames(g, dataBase);
     if (n) {
       names = n.names;
       from = n.from;
-    } else log("⚠ ไม่มีรายชื่อไอเท็มจริง (hub และ snapshot ใช้ไม่ได้) — ชื่อที่ NeverSink ไม่มีจะไม่ถูกเขียน", "warn");
+    } else log("⚠ ไม่มีรายชื่อไอเท็มจริง (GGG และ snapshot ใช้ไม่ได้) — ชื่อที่ NeverSink ไม่มีจะไม่ถูกเขียน", "warn");
     stale = reloadAgain !== "no" || g !== game;
     if (stale) return;
-    S.data = { hub, base, baseTag: tag, names, namesFrom: from };
-    logAll(S.api.wlLoad(hub, base || "", names));
+    S.data = { base, baseTag: tag, names, namesFrom: from };
+    logAll(S.api.wlLoad(base || "", names));
     if (from) log(`รายชื่อไอเท็มจริง: ${from === "snapshot" ? "จาก snapshot ที่มากับหน้านี้" : "จากข้อมูล trade ของ GGG"}${tag ? ` · NeverSink ${tag}` : ""}`, "info");
     tabWl.reload();
     tabNs.showTag(game);
@@ -139,7 +138,7 @@ async function generate(mode: "tier" | "whitelist", refresh: boolean): Promise<b
   const name = v.name || cfg[key];
   setBusy(true);
   try {
-    let hub = null, base: string | null = null, tag: string | null = null, names: string[] | null = null;
+    let base: string | null = null, tag: string | null = null, names: string[] | null = null;
     if (mode === "whitelist") {
       if (loadingLists) {
         log("⏳ กำลังโหลดรายการ — รอให้โหลดเสร็จก่อนแล้วกด Generate อีกครั้ง", "warn");
@@ -150,7 +149,7 @@ async function generate(mode: "tier" | "whitelist", refresh: boolean): Promise<b
         log("⏳ กำลังโหลดรายการ — รอให้โหลดเสร็จก่อนแล้วกด Generate อีกครั้ง", "warn");
         return false;
       }
-      ({ hub, base, baseTag: tag, names } = S.data);
+      ({ base, baseTag: tag, names } = S.data);
       log(`ℹ NeverSink ${tag ?? "-"} · รายการไอเท็มจาก NeverSink`, "info");
       const hidden = S.api.wlHidden();
       if (hidden.ids.length) {
@@ -186,7 +185,7 @@ async function generate(mode: "tier" | "whitelist", refresh: boolean): Promise<b
     let decisions: Record<string, string> = {};
     let res = null;
     for (let round = 0; round < 3; round++) {
-      res = await S.api.generate({ cfg, game, hub, baseText: base, baseTag: tag, log: logFn, hashes: sounds.hashes(), names, existing, decisions });
+      res = await S.api.generate({ cfg, game, baseText: base, baseTag: tag, log: logFn, hashes: sounds.hashes(), names, existing, decisions });
       if (res.status !== "ask") break;
       decisions = await askConflicts(res.conflicts!);
     }
@@ -367,7 +366,7 @@ async function setGame(g: string): Promise<void> {
   Object.assign(S.cfg, init.updates);
   for (const n of init.notes) log("ℹ " + n, "warn");
   for (const [from, to] of Object.entries(init.moved || {})) await sounds.copy(from, to); // the old S / A / B files -> sounds 1 / 2 / 3
-  S.data = { hub: null, base: null, baseTag: null, names: null, namesFrom: "" };
+  S.data = { base: null, baseTag: null, names: null, namesFrom: "" };
   tabNs.load(S.cfg, g);
   tabWl.load(S.cfg);
   tabWl.reload();

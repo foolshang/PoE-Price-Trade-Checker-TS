@@ -6,7 +6,6 @@
  */
 import type { RowsResult } from "./api.ts";
 import { K } from "./api.ts";
-import { getGemNames } from "./data.ts";
 import { debounce, esc, h } from "./dom.ts";
 import { S, Ctx } from "./state.ts";
 import { buildStyleEditor, StyleEditor } from "./style_editor.ts";
@@ -143,7 +142,7 @@ export const tabWl = {
     this.refreshList();
   },
   setLoading(on: boolean): void {
-    if (on) this.info.textContent = "กำลังโหลดรายการ… (hub + NeverSink)";
+    if (on) this.info.textContent = "กำลังโหลดรายการ… (NeverSink)";
   },
   showSub(which: string): void {
     this.subtab = which;
@@ -221,7 +220,7 @@ export const tabWl = {
     if (!this.cat) return;
     const res = S.api.wlRows(this.cat, this.query);
     if (res.loading) {
-      this.info.textContent = "กำลังโหลดรายการ… (hub + NeverSink)";
+      this.info.textContent = "กำลังโหลดรายการ… (NeverSink)";
       this.table.replaceChildren();
       return;
     }
@@ -422,9 +421,7 @@ export const tabWl = {
         gem.append(h("div", { class: "row" }, h("label", {}, cb, " " + base), h("label", {}, "level ≥"), lv));
       }
     } else {
-      const input = h("input", { type: "text", list: "gem-datalist", placeholder: "ชื่อ gem", "aria-label": "ชื่อ gem", id: "gem-input" });
-      const dl = h("datalist", { id: "gem-datalist" });
-      getGemNames(game).then((names) => dl.replaceChildren(...names.map((n) => h("option", { value: n }))));
+      const input = h("input", { type: "text", placeholder: "ชื่อ gem", "aria-label": "ชื่อ gem", id: "gem-input" });
       const chips = h("ul", { class: "chips", id: "gem-chips" });
       const draw = (): void => chips.replaceChildren(...(this.parts as Parts).gem_names.map((n, i) => h("li", {}, n,
         h("button", { type: "button", "aria-label": `ลบ ${n}`, onclick: () => {
@@ -443,7 +440,7 @@ export const tabWl = {
         input.value = "";
       };
       input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); add(); } });
-      gem.append(h("div", { class: "row" }, input, dl, h("button", { type: "button", class: "secondary", id: "gem-add", onclick: add }, "เพิ่ม")), chips);
+      gem.append(h("div", { class: "row" }, input, h("button", { type: "button", class: "secondary", id: "gem-add", onclick: add }, "เพิ่ม")), chips);
       draw();
     }
     pane("gem", gem, h("div", { class: "hint" }, "สไตล์ของ Gem = สไตล์ของ tier ที่เลือกข้างบน (แก้ตรงนี้ = เปลี่ยนเฉพาะ Gem)"), styled("Gem", "Gem"));

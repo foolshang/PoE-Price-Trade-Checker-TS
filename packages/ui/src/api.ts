@@ -3,7 +3,7 @@
  * window uses) and the entry points the UI calls. No filter logic lives here; the messages come from wl_session, so the
  * page says what the desktop window says. Everything is typed objects now (the Python side passed JSON strings).
  */
-import { WlModel, filterCore, filterGen, filterStyle, wlEmbed, wlModel, wlSession, py } from "@poe/core";
+import { WlModel, filterCore, filterGen, filterStyle, filterWhitelist, wlEmbed, wlModel, wlSession, py } from "@poe/core";
 import { zipSync } from "fflate";
 
 type Cfg = Record<string, any>;
@@ -71,19 +71,6 @@ export class WebApi {
     return { name: n, error: err ?? "" };
   }
 
-  /** Autocomplete list for poe1 (same filtering as the desktop window). */
-  gemNames(gemsPayload: any): string[] {
-    const seen = new Set<string>();
-    const out: string[] = [];
-    for (const g of (gemsPayload && py.truthy(gemsPayload.gems) ? gemsPayload.gems : []) as any[]) {
-      const nm = py.pyStrip(py.truthy(g.display_name) ? g.display_name : "");
-      if (!nm || nm === "..." || seen.has(nm.toLowerCase())) continue;
-      seen.add(nm.toLowerCase());
-      out.push(nm);
-    }
-    return py.sortedStr(out);
-  }
-
   /** The file name the game can play (a "#" or ";" becomes "_"). */
   safeName = (name: string): string => filterCore.safeSoundName(name)[0];
 
@@ -113,9 +100,9 @@ export class WebApi {
     return { updates, notes, moved };
   }
 
-  /** The item lists arrived: give them to the model. Returns the messages for the Status. */
-  wlLoad(hub: any, baseText: string | null, names: Iterable<string> | null): Msg[] {
-    this.data = [hub ?? null, baseText || "", new Set(names ?? [])];
+  /** NeverSink's file and GGG's names arrived: give them to the model (NeverSink is the only source of the lists). Returns the messages for the Status. */
+  wlLoad(baseText: string | null, names: Iterable<string> | null): Msg[] {
+    this.data = [filterWhitelist.NEVERSINK_ONLY, baseText || "", new Set(names ?? [])];
     this.model.setData(this.data[0], this.data[1], this.data[2]);
     return wlSession.dataLoadedMessages(this.model, baseText || "");
   }
@@ -254,7 +241,7 @@ export class WebApi {
    * name is new). `hashes` = content hash per label.
    */
   async generate(o: {
-    cfg: Cfg; game: string; hub: any; baseText: string | null; baseTag: string | null; log: (m: string, t?: string) => void;
+    cfg: Cfg; game: string; /** only the tests that compare with the original give one: the program never does (NeverSink alone) */ hub?: any; baseText: string | null; baseTag: string | null; log: (m: string, t?: string) => void;
     hashes?: Record<string, string>; names?: Iterable<string> | null; existing?: Record<string, string | null> | null; decisions?: Record<string, string>;
   }): Promise<GenerateResult> {
     const hashes = o.hashes ?? {};
@@ -278,7 +265,7 @@ export class WebApi {
     let res, text: string;
     try {
       res = await filterCore.buildFilterText(o.cfg, o.game, {
-        hubData: o.hub ?? null, baseText: o.baseText || null, baseTag: o.baseTag || null, extraNames: o.names ?? null, copySoundsFn,
+        hubData: "hub" in o ? o.hub : filterWhitelist.NEVERSINK_ONLY, baseText: o.baseText || null, baseTag: o.baseTag || null, extraNames: o.names ?? null, copySoundsFn,
         appVersion: APP_VERSION, log: o.log,
       });
       if (res === null) return { status: "none" };

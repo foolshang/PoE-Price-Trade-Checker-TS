@@ -2,7 +2,6 @@
 import { WebApi } from "./api.ts";
 
 export interface ListData {
-  hub: any;
   base: string | null;
   baseTag: string | null;
   names: string[] | null;
@@ -26,7 +25,7 @@ export interface Ctx {
 export const S = {
   api: new WebApi(),
   cfg: {} as Record<string, any>,
-  data: { hub: null, base: null, baseTag: null, names: null, namesFrom: "" } as ListData,
+  data: { base: null, baseTag: null, names: null, namesFrom: "" } as ListData,
   ctx: null as Ctx | null,
   /** set when "เปิด filter…" threw once: the next click goes straight to the plain file input */
   openFilterBroken: false,

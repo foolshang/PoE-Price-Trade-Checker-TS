@@ -29,7 +29,7 @@
     "names:refresh": "rolldown tools/refresh-names-main.ts -d dist-tools --platform node -f esm && node dist-tools/refresh-names-main.js",
     "web:dev": "npm run dev -w @poe/web",
     "web:build": "npm run build -w @poe/web",
-    "web:local": "cd apps/web && vite build --mode localhost --outDir dist-local && vite preview --outDir dist-local --host 127.0.0.1",
+    "web:local": "cd apps/web && vite build --outDir dist-local && vite preview --outDir dist-local --host 127.0.0.1",
     "test:e2e": "npm run web:build && vitest run -c vitest.e2e.config.ts tests/web",
     "test:ui": "npm run web:build && node tests/web/ui.mjs",
     "desktop:dev": "npm run dev -w @poe/filtergen",
