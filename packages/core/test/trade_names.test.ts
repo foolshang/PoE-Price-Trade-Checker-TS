@@ -4,7 +4,7 @@ import { tradeNames } from "../src/index.ts";
 import type { FsPort, HttpPort } from "../src/ports.ts";
 
 const many = (n: number): string[] => Array.from({ length: n }, (_, i) => `Name ${i}`);
-const payload = (names: string[]): string => JSON.stringify({ result: [{ id: "currency", entries: names.map((type) => ({ type })) }] });
+const payload = (names: string[]): string => JSON.stringify({ result: [{ id: "armour", entries: names.map((type) => ({ type })) }] });
 
 function env(files: Record<string, { text: string; mtime: number }>, http: () => string, now = 1_000_000_000) {
   const written: Record<string, string> = {};
@@ -20,7 +20,7 @@ function env(files: Record<string, { text: string; mtime: number }>, http: () =>
   const h: HttpPort = { getText: async (u) => { calls.push(u); return http(); } };
   return { e: { fs, http: h, now: () => now }, written, calls };
 }
-const FILE = "c/trade_items_poe1.json";
+const FILE = "c/trade_base_names_poe1.json"; // not trade_items_*.json: that older cache holds unique names and display texts too
 const DAY = 86400;
 
 describe("parseNameList", () => {
@@ -63,5 +63,35 @@ describe("getNames and the cache", () => {
   it("a cache that is not JSON: no crash, GGG's list is used", async () => {
     const { e } = env({ [FILE]: { text: "{{{", mtime: 1_000_000_000 } }, () => payload(live));
     expect((await tradeNames.getNames("poe1", "c", e)).size).toBe(600);
+  });
+});
+
+describe("baseNamesFromPayload: the BASE names only", () => {
+  const entry = (type: string, extra: Record<string, unknown> = {}) => ({ type, ...extra });
+  const data = {
+    result: [
+      { id: "armour", entries: [entry("Heavy Belt"), entry("Battle Plate", { name: "Kaom's Heart", text: "Kaom's Heart Glorious Plate", flags: { unique: true } }),
+        entry("Chain Belt", { name: "Auxium", text: "Auxium Chain Belt (Legacy)", disc: "legacy" }), entry("Runemastered Grand Cuisses")] },
+      { id: "gem", entries: [entry("Vaal Arc", { text: "Vaal Arc (Arc of Oscillating)", disc: "alt_y" }), entry("Uncut Skill Gem"), entry("Uncut Skill Gem (Level 5)"), entry("Arc")] },
+      { id: "card", entries: [entry("The Doctor")] },
+      { id: "currency", entries: [entry("Chaos Orb"), entry("10021"), entry("Primordial Fragment", { name: "Curio of Absorption", text: "Curio of Absorption Primordial Fragment" }),
+        entry("[DNT] Incursion Gemcutter's Prism (not visible to players)")] },
+      { id: "map", entries: [entry("Waystone (Tier 1)"), entry("Map")] },
+      { id: "monster", entries: [entry("Acid Slitherer")] },
+    ],
+  };
+  const got = [...tradeNames.baseNamesFromPayload(data)].sort();
+  it("takes the `type` of the item groups", () => expect(got).toEqual(["Arc", "Battle Plate", "Chain Belt", "Heavy Belt", "The Doctor", "Uncut Skill Gem", "Vaal Arc"]));
+  it("never a unique's name, a display text, or an unconfirmed variant", () => {
+    for (const bad of ["Kaom's Heart", "Kaom's Heart Glorious Plate", "Auxium", "Auxium Chain Belt (Legacy)", "Vaal Arc (Arc of Oscillating)", "Uncut Skill Gem (Level 5)", "Runemastered Grand Cuisses"]) {
+      expect(got, bad).not.toContain(bad);
+    }
+  });
+  it("not the currency / map / monster groups (their types hold ids, texts and names the game does not load)", () => {
+    for (const bad of ["Chaos Orb", "10021", "Primordial Fragment", "Waystone (Tier 1)", "Map", "Acid Slitherer"]) expect(got, bad).not.toContain(bad);
+  });
+  it("namesFromPayload (F5, parity with the original) still takes name, type and text", () => {
+    const all = tradeNames.namesFromPayload(data);
+    for (const n of ["Kaom's Heart", "Auxium Chain Belt (Legacy)", "Chaos Orb"]) expect(all.has(n), n).toBe(true);
   });
 });

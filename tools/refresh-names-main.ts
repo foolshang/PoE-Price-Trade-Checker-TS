@@ -3,6 +3,7 @@
  *
  *     npm run names:refresh
  *
+ * The snapshot holds BASE names only (the `type` field of the item groups, no unique names, no display texts: tradeNames.baseNamesFromPayload).
  * The page cannot call GGG's API itself (no CORS), so it uses the hub's `<game>/trade_names.json` when that exists and this
  * snapshot otherwise. Run it before a web release; it refuses to write a list that shrank by more than 20%.
  */
@@ -22,10 +23,10 @@ async function main(): Promise<number> {
       code = 1;
       continue;
     }
-    const names = [...tradeNames.namesFromPayload(await res.json())].sort(py.cmpStr);
+    const names = [...tradeNames.baseNamesFromPayload(await res.json())].sort(py.cmpStr);
     const file = path.join(outDir, `trade_names_${game}.json`);
     const shipped = fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, "utf-8")) as string[]).length : 0;
-    if (!mayWrite(names.length, shipped)) {
+    if (!process.argv.includes("--reset") && !mayWrite(names.length, shipped)) { // --reset: the list changed meaning (base names only), so a smaller one is expected
       console.log(`${game}: got ${names.length} names (had ${shipped}) - not written`);
       code = 1;
       continue;
