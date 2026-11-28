@@ -541,6 +541,67 @@ export const GEM_DISPLAY_TEXT = /^.+ \([^()]+\)$/;
 export const gemDisplayText = (name: string | null | undefined): boolean => GEM_DISPLAY_TEXT.test(name || "");
 export const GEM_DISPLAY_WHERE = "gem: display text";
 
+/** A name that cannot be a BaseType whatever list it comes from: GGG's display text (parentheses), [DNT], INCOMPLETE, digits only ... */
+export const notBaseName = (n: string): boolean => gemDisplayText(n) || badName(n);
+
+/** Why a typed name was not accepted: the display text of an item (parentheses), a unique's name with / without its base, or a name nobody lists. */
+export type NameCode = "display" | "unique-base" | "unknown";
+export type NameCheck = { ok: true; name: string } | { ok: false; code: NameCode; suggest?: string };
+export interface Rejected { name: string; box: "custom" | "gem"; code: NameCode; suggest?: string }
+
+/**
+ * The names a BaseType line may carry, for a program with no hub: the BaseType names NeverSink writes, the BASE names of GGG's list
+ * (`extra`: the `type` field of the groups that are items, see tradeNames.baseNamesFromPayload; anything in the shape of a display text is
+ * dropped again here), the gold name and the uncut gems. A unique's name, "unique + base" and every display text are NOT in it: the game
+ * refuses the whole filter for them (tested in the game 2026-11-28: "Auxium Chain Belt (Legacy)" fails, "Heavy Belt" loads).
+ */
+export class AcceptedNames {
+  readonly set: Set<string>;
+  private readonly lower = new Map<string, string>();
+  constructor(game: string, baseText: string, extra: Iterable<string> | null) {
+    const set = new Set<string>(knownNames(baseText)); // NeverSink's own names stay as they are (it writes "Thaumaturgic Flux (Level 5)")
+    for (const n of extra ?? []) if (typeof n === "string" && n && !notBaseName(n)) set.add(n);
+    for (const n of [...filterGen.GOLD_BASETYPES, ...(filterGen.WHITELIST_GEM_UNCUT[game] ?? [])]) set.add(n);
+    this.set = set;
+    for (const n of set) if (!this.lower.has(n.toLowerCase())) this.lower.set(n.toLowerCase(), n);
+  }
+  /** the accepted name written the way the list has it ("heavy belt" -> "Heavy Belt"), or null */
+  canonical(n: string): string | null {
+    return this.set.has(n) ? n : (this.lower.get(n.toLowerCase()) ?? null);
+  }
+  /** the longest accepted base the name ends with after a space ("Doryani's Invitation Heavy Belt" -> "Heavy Belt") */
+  private endsWithBase(n: string): string | null {
+    const low = n.toLowerCase();
+    let best: string | null = null;
+    for (const b of this.set) {
+      if (b.length < 3 || b.length >= n.length || !low.endsWith(" " + b.toLowerCase())) continue;
+      if (!best || b.length > best.length) best = b;
+    }
+    return best;
+  }
+  check(nameIn: string): NameCheck {
+    const name = pyStrip(nameIn || "");
+    const ok = this.canonical(name);
+    if (ok !== null) return { ok: true, name: ok };
+    if (gemDisplayText(name) || /\[DNT\]/i.test(name)) {
+      const plain = pyStrip(name.replace(/\s*\([^()]*\)\s*$/, "")); // "X Chain Belt (Legacy)" -> "X Chain Belt": its base may be at the end
+      const suggest = this.canonical(plain) ?? this.endsWithBase(plain);
+      return suggest ? { ok: false, code: "display", suggest } : { ok: false, code: "display" };
+    }
+    const suggest = this.endsWithBase(name);
+    return suggest ? { ok: false, code: "unique-base", suggest } : { ok: false, code: "unknown" };
+  }
+}
+
+/** The sentence the player reads (the Whitelist tab and the Generate log) for a name that was refused. */
+export function nameMessage(name: string, c: Exclude<NameCheck, { ok: true }>): string {
+  if (c.code === "display") {
+    return `"${name}" เป็นข้อความแสดงผล (มีวงเล็บ) เกมไม่มี BaseType ชื่อนี้` + (c.suggest ? ` — ใช้ "${c.suggest}" แทน` : "");
+  }
+  if (c.code === "unique-base") return `ใช้ "${c.suggest}" แทน "${name}" — เกมรับเฉพาะชื่อฐาน ไม่รับชื่อ unique หรือ unique + ฐาน`;
+  return `ไม่พบชื่อ "${name}" ในรายการที่เกมรับ ตรวจตัวสะกด`;
+}
+
 export const TABLET_DEFAULT = "T";
 export const TABLET_CATEGORY = "Tablet";
 
@@ -689,6 +750,8 @@ export interface WhitelistResult {
   report: Record<string, number>;
   skipped: [string, string][];
   bad_names: [string, string][];
+  /** typed names / gem names the game would refuse (no hub: only the base names are accepted); never written */
+  rejected: Rejected[];
   stack_min: Map<string, number>;
 }
 
@@ -703,8 +766,11 @@ export function buildWhitelistFilter(game: string, cfgIn: Record<string, any> | 
   const soundNames = soundNamesIn || {};
   // a single unknown name in a `BaseType ==` line makes the game reject the whole filter, so only names the base filter
   // itself uses (or `extraNames`, e.g. GGG's item list) are ever written
-  const real = new Set<string>([...knownNames(baseText), ...(extraNames ?? []), ...filterGen.GOLD_BASETYPES,
+  const nsOnly = neverSinkOnly(hubData);
+  const accepted = nsOnly ? new AcceptedNames(game, baseText, extraNames) : null;
+  const real = accepted ? accepted.set : new Set<string>([...knownNames(baseText), ...(extraNames ?? []), ...filterGen.GOLD_BASETYPES,
     ...(filterGen.WHITELIST_GEM_UNCUT[game] ?? [])]);
+  const rejected: Rejected[] = [];
   const skipped = new Map<string, string>();
   const bad = new Map<string, string>();
 
@@ -723,6 +789,16 @@ export function buildWhitelistFilter(game: string, cfgIn: Record<string, any> | 
     return false;
   };
   const keep = (names: string[], where: string): string[] => names.filter((n) => usable(n, where));
+  /** typed names (no hub): the accepted ones, written as the list has them; the others are reported and never written */
+  const acceptTyped = (names: string[], box: "custom" | "gem"): string[] => {
+    const out: string[] = [];
+    for (const n of names) {
+      const c = accepted!.check(n);
+      if (c.ok) out.push(c.name);
+      else if (!rejected.some((r) => r.name === n && r.box === box)) rejected.push({ name: n, box, code: c.code, ...(c.suggest ? { suggest: c.suggest } : {}) });
+    }
+    return out;
+  };
 
   const exactOk = new Set<string>([...knownNames(baseText), ...filterGen.GOLD_BASETYPES]);
   const defaultLines = defaultTierLines(baseText);
@@ -830,7 +906,8 @@ export function buildWhitelistFilter(game: string, cfgIn: Record<string, any> | 
         `    GemLevel >= ${lvl}`, ...gemStyle, "");
       count += 1;
     }
-    const gemNames = keep((Array.isArray(cfg[`whitelist_gem_names_${game}`]) ? cfg[`whitelist_gem_names_${game}`] : []).filter((g: unknown) => truthy(g)), "gem");
+    const typedGems = (Array.isArray(cfg[`whitelist_gem_names_${game}`]) ? cfg[`whitelist_gem_names_${game}`] : []).filter((g: unknown) => truthy(g));
+    const gemNames = accepted ? acceptTyped(typedGems.map(String), "gem") : keep(typedGems, "gem");
     if (gemNames.length) {
       for (const bt of btGroups(sortedSet(gemNames), exactOk)) out.push("# gems", "Show", `    ${bt}`, ...gemStyle, "");
       count += new Set(gemNames).size;
@@ -849,7 +926,8 @@ export function buildWhitelistFilter(game: string, cfgIn: Record<string, any> | 
   const byRar = new Map<string, { t: string; rar: string[]; nms: Set<string> }>();
   for (const entry of Array.isArray(cfg[`whitelist_custom_${game}`]) ? cfg[`whitelist_custom_${game}`] : []) {
     const norm = filterGen.normalizeCustom([entry]);
-    const [nm, rar] = norm.length ? norm[0] : [null, null];
+    const [nm0, rar] = norm.length ? norm[0] : [null, null];
+    const nm = nm0 && accepted ? (acceptTyped([nm0], "custom")[0] ?? null) : nm0; // no hub: a typed name must be a base name (the rest is reported)
     const t = valid(isDict(entry) ? entry.tier : null) || "B";
     if (nm && t !== HIDE_TIER) {
       const k = `${t}|${rar!.join("|")}`;
@@ -914,7 +992,7 @@ export function buildWhitelistFilter(game: string, cfgIn: Record<string, any> | 
   report[TABLET_DEFAULT] = [...allTiers.values()].filter((v) => v === TABLET_DEFAULT).length;
   return {
     text: out.join("\n"), count, tiers: allTiers, categories: names, unique_conflicts: conflicts, report,
-    skipped: skippedList, bad_names: [...bad].sort((a, b) => cmpTuple(a, b)),
+    skipped: skippedList, bad_names: [...bad].sort((a, b) => cmpTuple(a, b)), rejected,
     stack_min: stackMin,
   };
 }

@@ -216,9 +216,20 @@ await page.check("#chk-map");
 await page.click("#subtab-tablet");
 check("the Tablet sub tab has its own editor", await page.locator('#pane-sub-tablet [data-style="Tablet"] .style-grid').isVisible());
 await page.click("#subtab-custom");
+await page.fill("#custom-input", "Doryani's Invitation Heavy Belt");
+await page.click("#custom-add");
+check("typed name: a unique's name + base is refused, the base is suggested, nothing is added", (await page.locator("#custom-chips li").count()) === 0 &&
+  (await page.locator("#custom-note").innerText()).includes('ใช้ "Heavy Belt" แทน'), await page.locator("#custom-note").innerText());
+await page.fill("#custom-input", "Auxium Chain Belt (Legacy)");
+await page.click("#custom-add");
+check("typed name: a display text is refused with its reason", (await page.locator("#custom-chips li").count()) === 0 && (await page.locator("#custom-note").innerText()).includes("ข้อความแสดงผล"));
+await page.fill("#custom-input", "Heavy Belr");
+await page.click("#custom-add");
+check("typed name: a typo is refused (not found, check the spelling)", (await page.locator("#custom-chips li").count()) === 0 && (await page.locator("#custom-note").innerText()).includes("ตรวจตัวสะกด"));
 await page.fill("#custom-input", "heavy belt");
 await page.click("#custom-add");
-check("typed name added", (await page.locator("#custom-chips li").count()) === 1);
+check("typed name added (written the way the list has it)", (await page.locator("#custom-chips li").count()) === 1 && (await page.locator("#custom-chips li").innerText()).startsWith("Heavy Belt") &&
+  (await page.locator("#custom-note").innerText()) === "");
 check("gold + map in the model", (await model("wl_parts")).gold === true && (await model("wl_parts")).map_on === true && (await model("wl_parts")).gold_min === 25);
 await shot("08_parts");
 
@@ -234,7 +245,7 @@ const wlText = fs.readFileSync(wlFile, "utf-8");
 check("download is <name>.filter with CRLF", dl.suggestedFilename() === "my-wl.filter" && wlText.includes("\r\n"), dl.suggestedFilename());
 check("file has the embedded settings, version 'web'", wlText.includes("# poe-checker-config:"));
 check("file has the rarity block, NeverSink's copied blocks and the Q block", wlText.includes("# rarity: Flask - Magic - tier D") && wlText.includes("# neversink (") && wlText.includes("# quest items"));
-check("file has the typed name and the gold stack", wlText.includes('"heavy belt"') && wlText.includes("StackSize >= 25") && wlText.includes("# gold (stack >= 25)"));
+check("file has the typed name and the gold stack", wlText.includes('"Heavy Belt"') && wlText.includes("StackSize >= 25") && wlText.includes("# gold (stack >= 25)"));
 await shot("09_result");
 
 // ---------------------------------------------------------------- sounds: zip
@@ -492,11 +503,14 @@ check("PoE1 gem names input + autocomplete", await page.locator("#gem-input").is
 await page.fill("#gem-input", "Vaal Arc (Arc of Oscillating)");
 await page.click("#gem-add");
 check("PoE1: a gem display-text name is refused with a message, not added", (await page.locator("#gem-chips li").count()) === 0 &&
-  (await page.locator("#gem-note").innerText()).includes("ใช้ชื่อ"), await page.locator("#gem-note").innerText());
+  (await page.locator("#gem-note").innerText()).includes("ข้อความแสดงผล"), await page.locator("#gem-note").innerText());
 await page.fill("#gem-input", "Vaal Arc");
 await page.click("#gem-add");
 check("PoE1: a real gem name is added and the message clears", (await page.locator("#gem-chips li").count()) === 1 && (await page.locator("#gem-note").innerText()) === "");
 await page.locator("#gem-chips li button").click();
+await page.fill("#gem-input", "Vaal Arcc");
+await page.click("#gem-add");
+check("PoE1: a gem name nobody lists (a typo) is refused with the reason", (await page.locator("#gem-chips li").count()) === 0 && (await page.locator("#gem-note").innerText()).includes("ตรวจตัวสะกด"));
 await shot("14_poe1_parts");
 await page.click("#subtab-items");
 await shot("15_poe1_unique");

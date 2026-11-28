@@ -5,7 +5,7 @@
  * (via WebApi); this file only draws it and forwards clicks.
  */
 import type { RowsResult } from "./api.ts";
-import { K, gemDisplayText } from "./api.ts";
+import { K } from "./api.ts";
 import { debounce, esc, h } from "./dom.ts";
 import { S, Ctx } from "./state.ts";
 import { buildStyleEditor, StyleEditor } from "./style_editor.ts";
@@ -434,12 +434,13 @@ export const tabWl = {
         const nm = input.value.trim();
         const names = (this.parts as Parts).gem_names;
         note.textContent = "";
-        if (nm && gemDisplayText(nm)) { // the game has no BaseType of this shape (GGG's display text of a variant / uncut level)
-          note.textContent = `ใช้ชื่อ "${nm}" ไม่ได้ — เกมไม่มี BaseType ชื่อนี้ ให้ใช้ชื่อฐาน (เช่น Vaal Arc)`;
+        const chk = nm ? S.api.wlGemCheck(nm) : { name: "", error: "" };
+        if (chk.error) { // the game takes base names only (a display text, a unique's name, a typo): say why, add nothing
+          note.textContent = chk.error;
           return;
         }
         if (nm && !names.some((x) => x.toLowerCase() === nm.toLowerCase())) {
-          names.push(nm);
+          names.push(chk.name);
           this.setParts({ gem_names: names });
           draw();
         }
@@ -452,7 +453,7 @@ export const tabWl = {
     pane("gem", gem, h("div", { class: "hint" }, "สไตล์ของ Gem = สไตล์ของ tier ที่เลือกข้างบน (แก้ตรงนี้ = เปลี่ยนเฉพาะ Gem)"), styled("Gem", "Gem"));
     // typed names
     const cust = h("div", { class: "box" }, h("h4", {}, "พิมพ์ชื่อเอง (contains)"));
-    const cName = h("input", { type: "text", placeholder: "เช่น heavy belt", "aria-label": "ชื่อที่พิมพ์เอง", id: "custom-input" });
+    const cName = h("input", { type: "text", placeholder: "เช่น Heavy Belt", "aria-label": "ชื่อที่พิมพ์เอง", id: "custom-input" });
     const cTier = h("select", { "aria-label": "tier ของชื่อที่พิมพ์" }, K.all_tiers.map((t) => h("option", { value: t, selected: t === "B" }, t)));
     const rarChecks = K.rarities.map((r) => h("label", {}, h("input", { type: "checkbox", checked: true, value: r }), " " + r));
     const list = h("ul", { class: "chips", id: "custom-chips" });
@@ -463,9 +464,12 @@ export const tabWl = {
         drawC();
         this.ctx.changed();
       } }, "×"))));
+    const cNote = h("div", { class: "hint", id: "custom-note" });
     const addC = (): void => {
       const rs = rarChecks.map((l) => l.firstChild as HTMLInputElement).filter((c) => c.checked).map((c) => c.value);
-      S.api.wlCustomAdd(cName.value, rs, cTier.value);
+      const why = S.api.wlCustomAdd(cName.value, rs, cTier.value);
+      cNote.textContent = why;
+      if (why) return; // refused: the text stays so it can be corrected
       cName.value = "";
       this.parts = S.api.wlParts();
       drawC();
@@ -473,7 +477,7 @@ export const tabWl = {
     };
     cName.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addC(); } });
     cust.append(h("div", { class: "row" }, cName, cTier, h("button", { type: "button", class: "secondary", id: "custom-add", onclick: addC }, "เพิ่ม")),
-      h("div", { class: "row" }, ...rarChecks), list);
+      cNote, h("div", { class: "row" }, ...rarChecks), list);
     drawC();
     pane("custom", cust);
     this.subPanes = panes;

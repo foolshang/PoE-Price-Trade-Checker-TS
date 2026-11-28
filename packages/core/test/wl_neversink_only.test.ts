@@ -1,6 +1,6 @@
 /** Whitelist with NeverSink alone (no hub): the categories, the hidden empty ones, the uniques, old settings, and that every BaseType is NeverSink's */
 import { describe, expect, it } from "vitest";
-import { WlModel, filterWhitelist as w } from "../src/index.ts";
+import { WlModel, filterGen, filterWhitelist as w } from "../src/index.ts";
 import { data, lint } from "./helpers.ts";
 
 const STYLE = "\tSetFontSize 45\n\tSetTextColor 0 0 0 255\n\tSetBorderColor 0 0 0 255\n\tSetBackgroundColor 180 0 255 255\n\tPlayAlertSound 2 300\n\tPlayEffect Yellow\n";
@@ -131,28 +131,95 @@ describe("the filter of a whitelist without a hub", () => {
   }
 });
 
-describe("gem names the player types", () => {
-  const GOOD = ["Vaal Arc", "Arc", "Uncut Skill Gem", "Brutality Support", "Vaal Summon Skeletons"];
-  const DISPLAY = ["Vaal Arc (Arc of Oscillating)", "Vaal Righteous Fire (Righteous Fire of Arcane Devotion)", "Uncut Skill Gem (Level 5)", "Uncut Spirit Gem (Level 20)"];
+describe("typed names and gem names are BASE names only (tested in the game 2026-11-28: a unique's name or a display text makes it refuse the file)", () => {
+  // what GGG's list gives (tradeNames.baseNamesFromPayload: `type` fields) plus display texts, which are dropped again here even if a caller passes them
+  const BASES = ["Heavy Belt", "Chain Belt", "Vaal Arc", "Arc", "Uncut Skill Gem", "Ruby Ring"];
+  const JUNK = ["Auxium Chain Belt (Legacy)", "Vaal Arc (Arc of Oscillating)", "[DNT] Test Gem", "Uncut Skill Gem (Level 5)"];
+  const extra = [...BASES, ...JUNK];
+  const model = (game: string): WlModel => {
+    const m = WlModel.fromConfig({}, game);
+    m.setData(NS, data(game)[1], extra);
+    return m;
+  };
 
-  it("the rule: display text / uncut level is refused, a real gem name is not", () => {
-    for (const n of GOOD) expect(w.gemDisplayText(n), n).toBe(false);
-    for (const n of DISPLAY) expect(w.gemDisplayText(n), n).toBe(true);
+  it("a base name passes (any case, written as the list has it)", () => {
+    const m = model("poe1");
+    expect(m.checkName("Heavy Belt")).toEqual({ ok: true, name: "Heavy Belt" });
+    expect(m.checkName("  heavy belt ")).toEqual({ ok: true, name: "Heavy Belt" });
+    expect(m.checkName("Vaal Arc")).toEqual({ ok: true, name: "Vaal Arc" });
+  });
+  it("a unique's name + its base is refused and the base is suggested", () => {
+    const c = model("poe1").checkName("Doryani's Invitation Heavy Belt");
+    expect(c).toEqual({ ok: false, code: "unique-base", suggest: "Heavy Belt" });
+    expect(w.nameMessage("Doryani's Invitation Heavy Belt", c as any)).toBe(`ใช้ "Heavy Belt" แทน "Doryani's Invitation Heavy Belt" — เกมรับเฉพาะชื่อฐาน ไม่รับชื่อ unique หรือ unique + ฐาน`);
+  });
+  it("a unique's name alone is refused: not in the list", () => {
+    const c = model("poe1").checkName("Doryani's Invitation");
+    expect(c).toEqual({ ok: false, code: "unknown" });
+    expect(w.nameMessage("Doryani's Invitation", c as any)).toBe(`ไม่พบชื่อ "Doryani's Invitation" ในรายการที่เกมรับ ตรวจตัวสะกด`);
+  });
+  it("a display text is refused (and its base is suggested when it has one)", () => {
+    const m = model("poe1");
+    expect(m.checkName("Auxium Chain Belt (Legacy)")).toEqual({ ok: false, code: "display", suggest: "Chain Belt" });
+    expect(m.checkName("Vaal Arc (Arc of Oscillating)")).toEqual({ ok: false, code: "display", suggest: "Vaal Arc" });
+    expect(m.checkName("Uncut Skill Gem (Level 5)")).toEqual({ ok: false, code: "display", suggest: "Uncut Skill Gem" });
+    expect(m.checkName("[DNT] Test Gem")).toMatchObject({ ok: false, code: "display" });
+  });
+  it("a typo of one letter is refused", () => {
+    for (const t of ["Heavy Belr", "Havy Belt", "Heavy Belts", "Vaal Ar"]) expect(model("poe1").checkName(t), t).toEqual({ ok: false, code: "unknown" });
+  });
+  it("a name NeverSink itself writes stays accepted even in the shape of a display text", () => {
+    expect(model("poe2").checkName("Thaumaturgic Flux (Level 5)")).toEqual({ ok: true, name: "Thaumaturgic Flux (Level 5)" });
   });
 
   for (const game of ["poe1", "poe2"]) {
-    it(`${game}: a display-text name never reaches a BaseType line, and the file has no empty BaseType`, () => {
+    it(`${game}: Generate writes the base names only, as contains (BaseType "x"), and reports the rest with the reason`, () => {
+      const typed = ["Heavy Belt", "heavy belt", "Doryani's Invitation Heavy Belt", "Doryani's Invitation", "Auxium Chain Belt (Legacy)", "Heavy Belr", "Chain Belt"];
+      const cfg: any = { [`whitelist_custom_${game}`]: [...typed.map((n) => ({ name: n, rarities: ["Normal", "Magic"], tier: "B" })), "Ruby Ring"],
+        [`whitelist_gem_names_${game}`]: ["Vaal Arc", "Vaal Arc (Arc of Oscillating)", "Arc", "Arcc", "Doryani's Invitation"] };
       const base = data(game)[1];
-      const extra = [...GOOD, ...DISPLAY]; // GGG's list has them all, so only the rule can keep them out
-      const res = w.buildWhitelistFilter(game, { whitelist_gem_names_poe1: [...GOOD, ...DISPLAY], whitelist_gem_names_poe2: [...GOOD, ...DISPLAY] }, base, NS, "", {}, extra);
-      for (const n of DISPLAY) expect(res.text, n).not.toContain(n);
-      const rejected = res.bad_names.filter(([, where]) => where === w.GEM_DISPLAY_WHERE).map(([n]) => n).sort();
+      const res = w.buildWhitelistFilter(game, cfg, base, NS, "", {}, extra);
+      const lines = res.text.split("\n");
+      const typedLines = lines.filter((l) => /^\s+BaseType "/.test(l) && !l.includes("=="));
+      for (const n of ["Heavy Belt", "Chain Belt", "Ruby Ring"]) expect(typedLines.some((l) => l.includes(`"${n}"`)), n).toBe(true);
+      for (const n of ["Doryani's Invitation", "Auxium Chain Belt (Legacy)", "Heavy Belr", "Vaal Arc (Arc of Oscillating)", "Arcc"]) expect(res.text, n).not.toContain(`"${n}"`);
+      expect(res.text).not.toContain('"heavy belt"');
+      const why = Object.fromEntries(res.rejected.map((r) => [`${r.box}:${r.name}`, r.code + (r.suggest ? `>${r.suggest}` : "")]));
+      expect(why["custom:Doryani's Invitation Heavy Belt"]).toBe("unique-base>Heavy Belt");
+      expect(why["custom:Doryani's Invitation"]).toBe("unknown");
+      expect(why["custom:Auxium Chain Belt (Legacy)"]).toBe("display>Chain Belt");
+      expect(why["custom:Heavy Belr"]).toBe("unknown");
       if (game === "poe1") {
-        expect(rejected).toEqual([...DISPLAY].sort());
+        expect(why["gem:Vaal Arc (Arc of Oscillating)"]).toBe("display>Vaal Arc");
+        expect(why["gem:Arcc"]).toBe("unknown");
         expect(res.text).toContain('"Vaal Arc"');
       }
+      // no empty BaseType line; every name of the blocks THIS box writes is a base name (NeverSink's copied blocks are its own text, partial names included)
       expect(res.text).not.toMatch(/BaseType\s*(==)?\s*$/m);
-      expect(res.text).not.toMatch(/BaseType\s*(==)?\s*""\s*$/m);
+      expect(res.text).not.toMatch(/BaseType\s*(==)?\s*""/);
+      const ok = new Set([...w.knownNames(base), ...BASES, ...filterGen.GOLD_BASETYPES, "Uncut Skill Gem", "Uncut Spirit Gem", "Uncut Support Gem"]);
+      let mine = false, seen = 0;
+      for (const l of lines) {
+        if (l.startsWith("#")) mine = l.startsWith("# typed names") || l === "# gems" || l.startsWith("# uncut gem");
+        if (!mine || !/^\s+BaseType/.test(l)) continue;
+        for (const m of l.matchAll(/"([^"]*)"/g)) { expect(ok.has(m[1]), `${m[1]} is not a base name`).toBe(true); seen++; }
+      }
+      expect(seen).toBeGreaterThan(2);
     });
   }
+
+  it("an old config whose typed names are all refused writes no typed-names block and does not crash", () => {
+    const cfg: any = { whitelist_custom_poe1: [{ name: "Auxium Chain Belt (Legacy)", rarities: ["Normal"], tier: "B" }, "Doryani's Invitation", { rarities: [] }, 5, null] };
+    const res = w.buildWhitelistFilter("poe1", cfg, data("poe1")[1], NS, "", {}, extra);
+    expect(res.text).not.toContain("# typed names");
+    expect(res.rejected.map((r) => r.name).sort()).toEqual(["Auxium Chain Belt (Legacy)", "Doryani's Invitation"]);
+    expect(res.text).not.toMatch(/BaseType\s*(==)?\s*$/m);
+  });
+
+  it("the hub-era ports keep the original's behavior (a typed name is written as typed)", () => {
+    const cfg: any = { whitelist_custom_poe1: ["anything at all"] };
+    const res = w.buildWhitelistFilter("poe1", cfg, data("poe1")[1], null, "", {}, extra);
+    expect(res.text).toContain('BaseType "anything at all"');
+    expect(res.rejected).toEqual([]);
+  });
 });

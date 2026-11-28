@@ -131,6 +131,8 @@ export class WlModel {
   hub: any = null;
   base_text = "";
   extra_names: Set<string> = new Set();
+  /** the names a typed-names / gem box may take (NeverSink's BaseTypes + GGG's base names); built in setData */
+  accepted: w.AcceptedNames | null = null;
   _names = new Map<string, string>();
   _defaults = new Map<string, string>();
   _stackDefaults = new Map<string, [number, string]>();
@@ -139,6 +141,11 @@ export class WlModel {
   _uniqueDefaults = new Map<string, string>();
   _defaultLines: Record<string, string[]> = {};
   private _loaded = false;
+  /** Is `name` one a typed-names or gem box may take? ok = the name as the list writes it; else why not (and the base to use instead). */
+  checkName(name: string): w.NameCheck {
+    return (this.accepted ?? new w.AcceptedNames(this.game, this.base_text, this.extra_names)).check(name);
+  }
+
   /** the lists (category ids) the settings were written with; null = a file / config from before this was recorded */
   known_lists: string[] | null = null;
   private _settlePending = false;
@@ -158,6 +165,7 @@ export class WlModel {
     this.hub = hub;
     this.base_text = baseText || "";
     this.extra_names = new Set(extraNames ?? []);
+    this.accepted = new w.AcceptedNames(this.game, this.base_text, this.extra_names);
     this._names = w.universe(this.game, hub, this.base_text);
     [this._defaults, this._stackDefaults] = w.startTiers(this.base_text);
     this._stackable = w.stackInfo(this.base_text)[1];

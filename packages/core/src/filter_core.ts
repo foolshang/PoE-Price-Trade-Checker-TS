@@ -384,6 +384,9 @@ async function buildWhitelistV2(fgCfg: Cfg, gv: string, hubData: any, baseText: 
     const more = badOther.length > 8 ? ` … +${badOther.length - 8}` : "";
     log(`⚠ ข้าม ${badOther.length} ชื่อที่รู้ว่าไม่ใช่ชื่อไอเท็ม (เช่น [DNT], INCOMPLETE) ไม่เขียนลงไฟล์: ${shown}${more}`, "warn");
   }
+  for (const r of res.rejected) { // typed names / gem names the game would refuse: never written, and the player is told which and why
+    log(`⚠ ไม่เขียนชื่อที่พิมพ์เอง (${r.box === "gem" ? "gem" : "พิมพ์เอง"}): ${filterWhitelist.nameMessage(r.name, { ok: false, code: r.code, suggest: r.suggest })}`, "warn");
+  }
   // the settings go into the file too (comment lines), so the Whitelist tab can open and edit it again
   return { mode: "whitelist", generated_section: wlEmbed.embed(res.text, fgCfg, gv, appVersion), base_text: null, count: res.count,
     report: res.report, skipped: res.skipped, bad_names: res.bad_names };

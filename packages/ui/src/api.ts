@@ -18,9 +18,6 @@ export function setAppVersion(v: string): void {
 }
 
 /** the values the UI needs to draw its controls */
-/** true for a gem name the game has no BaseType of (GGG's display text of a variant, an uncut gem of one level). */
-export const gemDisplayText = (n: string): boolean => filterWhitelist.gemDisplayText(n);
-
 export const K = {
   categories: filterGen.WHITELIST_CATEGORIES,
   gem_uncut: filterGen.WHITELIST_GEM_UNCUT,
@@ -201,14 +198,25 @@ export class WebApi {
     if ("gem_names" in p) m.gem_names = (p.gem_names as unknown[]).filter((n) => py.truthy(n)).map(String);
   }
 
-  wlCustomAdd(name: string, rarities: string[], tier: string): void {
+  /** Adds a typed name. "" = added; else the sentence why not (the game takes base names only: not a unique's name, not a display text). */
+  wlCustomAdd(name: string, rarities: string[], tier: string): string {
     const nm = py.pyStrip(name || "");
     const m = this.model;
-    if (nm && !m.custom.some((e) => e.name.toLowerCase() === nm.toLowerCase())) {
+    if (!nm) return "";
+    const c = m.checkName(nm);
+    if (!c.ok) return filterWhitelist.nameMessage(nm, c);
+    if (!m.custom.some((e) => e.name.toLowerCase() === c.name.toLowerCase())) {
       const have = new Set(rarities);
       const rs = wlModel.RARITIES.filter((r) => have.has(r));
-      m.custom.push({ name: nm, rarities: rs.length ? rs : ["Normal"], tier: tierOrNull(tier) ?? "B" });
+      m.custom.push({ name: c.name, rarities: rs.length ? rs : ["Normal"], tier: tierOrNull(tier) ?? "B" });
     }
+    return "";
+  }
+  /** Checks a gem name before it is added: "" = fine (the name as the list writes it is in `name`), else the sentence why not. */
+  wlGemCheck(name: string): { name: string; error: string } {
+    const nm = py.pyStrip(name || "");
+    const c = this.model.checkName(nm);
+    return c.ok ? { name: c.name, error: "" } : { name: nm, error: filterWhitelist.nameMessage(nm, c) };
   }
   wlCustomRemove(index: number): void {
     if (index >= 0 && index < this.model.custom.length) this.model.custom.splice(index, 1);
