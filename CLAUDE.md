@@ -32,7 +32,7 @@
 - ลีกของ Checker/F5: GGG `trade(2)/data/leagues` (cache บนดิสก์) ลีกหลัก = challenge league แรกในรายชื่อของ GGG (ไม่ใช่ Standard / Hardcore /
   Ruthless) HC ดูจากคำนำหน้า `HC ` / `Hardcore ` ไม่มีรายการ+ไม่มี cache = ตั้งลีกไม่ได้ (F5 ไม่เปิด trade) ห้ามใช้ชื่อลีกสำรองในโค้ด
 - NeverSink base filter: GitHub (tag/raw) + cache — เหมือน `neversink_source.py`
-- ชื่อไอเท็มจริง: GGG `trade(2)/data/items` — ใช้เฉพาะ **ชื่อฐาน** (ฟิลด์ `type` ของกลุ่มที่เป็นไอเท็ม: `tradeNames.baseNamesFromPayload`) ห้ามใช้ `name` (ชื่อ unique) / `text` (ชื่อแสดงผล, "unique + ฐาน", `(Legacy)`) เป็น BaseType: เกมไม่โหลดไฟล์ (Winai ทดสอบในเกม 2026-11-28) ช่องพิมพ์เอง/gem รับเฉพาะชื่อฐาน; stat id: `trade(2)/data/stats` + snapshot `trade_names_*.json`
+- ชื่อไอเท็มจริง: GGG `trade(2)/data/items` — ใช้เฉพาะ **ชื่อฐาน** (ฟิลด์ `type` ของกลุ่มที่เป็นไอเท็ม: `tradeNames.baseNamesFromPayload`) ห้ามใช้ `name` (ชื่อ unique) / `text` (ชื่อแสดงผล, "unique + ฐาน", `(Legacy)`) เป็น BaseType: เกมไม่โหลดไฟล์ (Winai ทดสอบในเกม 2026-11-28) ช่องพิมพ์เอง = ส่วนของชื่อฐาน (≥3 ตัวอักษร, contains, เขียนตามที่พิมพ์) ช่อง gem = ชื่อเต็ม ไม่รับชื่อ unique/ข้อความแสดงผล; stat id: `trade(2)/data/stats` + snapshot `trade_names_*.json`
 - `mod_meta.json` (tier/money badge, build จาก RePoE ด้วย `tools/build_mod_meta.py` ของเดิม) ไม่เกี่ยวกับ hub
 - F5 ไม่ใช้ข้อมูลราคาเลย (สร้าง trade URL จาก `ParsedItem` + stat id)
 
