@@ -198,12 +198,12 @@ export class WebApi {
     if ("gem_names" in p) m.gem_names = (p.gem_names as unknown[]).filter((n) => py.truthy(n)).map(String);
   }
 
-  /** Adds a typed name. "" = added; else the sentence why not (the game takes base names only: not a unique's name, not a display text). */
+  /** Adds a typed name (a part of a base name, written as typed). "" = added; else the sentence why not (not a unique's name, not a display text). */
   wlCustomAdd(name: string, rarities: string[], tier: string): string {
     const nm = py.pyStrip(name || "");
     const m = this.model;
     if (!nm) return "";
-    const c = m.checkName(nm);
+    const c = m.checkPart(nm);
     if (!c.ok) return filterWhitelist.nameMessage(nm, c);
     if (!m.custom.some((e) => e.name.toLowerCase() === c.name.toLowerCase())) {
       const have = new Set(rarities);

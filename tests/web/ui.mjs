@@ -226,9 +226,12 @@ check("typed name: a display text is refused with its reason", (await page.locat
 await page.fill("#custom-input", "Heavy Belr");
 await page.click("#custom-add");
 check("typed name: a typo is refused (not found, check the spelling)", (await page.locator("#custom-chips li").count()) === 0 && (await page.locator("#custom-note").innerText()).includes("ตรวจตัวสะกด"));
+await page.fill("#custom-input", "Be");
+await page.click("#custom-add");
+check("typed name: under 3 letters is refused with the reason", (await page.locator("#custom-chips li").count()) === 0 && (await page.locator("#custom-note").innerText()).includes("อย่างน้อย 3"));
 await page.fill("#custom-input", "heavy belt");
 await page.click("#custom-add");
-check("typed name added (written the way the list has it)", (await page.locator("#custom-chips li").count()) === 1 && (await page.locator("#custom-chips li").innerText()).startsWith("Heavy Belt") &&
+check("typed name added (a part of a base name, kept as typed)", (await page.locator("#custom-chips li").count()) === 1 && (await page.locator("#custom-chips li").innerText()).startsWith("heavy belt") &&
   (await page.locator("#custom-note").innerText()) === "");
 check("gold + map in the model", (await model("wl_parts")).gold === true && (await model("wl_parts")).map_on === true && (await model("wl_parts")).gold_min === 25);
 await shot("08_parts");
@@ -245,7 +248,7 @@ const wlText = fs.readFileSync(wlFile, "utf-8");
 check("download is <name>.filter with CRLF", dl.suggestedFilename() === "my-wl.filter" && wlText.includes("\r\n"), dl.suggestedFilename());
 check("file has the embedded settings, version 'web'", wlText.includes("# poe-checker-config:"));
 check("file has the rarity block, NeverSink's copied blocks and the Q block", wlText.includes("# rarity: Flask - Magic - tier D") && wlText.includes("# neversink (") && wlText.includes("# quest items"));
-check("file has the typed name and the gold stack", wlText.includes('"Heavy Belt"') && wlText.includes("StackSize >= 25") && wlText.includes("# gold (stack >= 25)"));
+check("file has the typed name and the gold stack", wlText.includes('"heavy belt"') && wlText.includes("StackSize >= 25") && wlText.includes("# gold (stack >= 25)"));
 await shot("09_result");
 
 // ---------------------------------------------------------------- sounds: zip

@@ -453,7 +453,7 @@ export const tabWl = {
     pane("gem", gem, h("div", { class: "hint" }, "สไตล์ของ Gem = สไตล์ของ tier ที่เลือกข้างบน (แก้ตรงนี้ = เปลี่ยนเฉพาะ Gem)"), styled("Gem", "Gem"));
     // typed names
     const cust = h("div", { class: "box" }, h("h4", {}, "พิมพ์ชื่อเอง (contains)"));
-    const cName = h("input", { type: "text", placeholder: "เช่น Heavy Belt", "aria-label": "ชื่อที่พิมพ์เอง", id: "custom-input" });
+    const cName = h("input", { type: "text", placeholder: "ส่วนของชื่อฐาน เช่น Belt หรือ Heavy Belt", "aria-label": "ชื่อที่พิมพ์เอง", id: "custom-input" });
     const cTier = h("select", { "aria-label": "tier ของชื่อที่พิมพ์" }, K.all_tiers.map((t) => h("option", { value: t, selected: t === "B" }, t)));
     const rarChecks = K.rarities.map((r) => h("label", {}, h("input", { type: "checkbox", checked: true, value: r }), " " + r));
     const list = h("ul", { class: "chips", id: "custom-chips" });

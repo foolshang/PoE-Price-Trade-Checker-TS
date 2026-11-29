@@ -168,13 +168,36 @@ describe("typed names and gem names are BASE names only (tested in the game 2026
   it("a typo of one letter is refused", () => {
     for (const t of ["Heavy Belr", "Havy Belt", "Heavy Belts", "Vaal Ar"]) expect(model("poe1").checkName(t), t).toEqual({ ok: false, code: "unknown" });
   });
+  it("the typed-names box takes a PART of a base name (3+ letters, any case) and keeps it as typed", () => {
+    const m = model("poe1");
+    for (const t of ["Belt", "Heavy Belt", "heavy belt", "Bel", "Heavy", "Chain", "avy Be", "Ring"]) expect(m.checkPart(t), t).toEqual({ ok: true, name: t });
+    expect(m.checkPart("  heavy belt ")).toEqual({ ok: true, name: "heavy belt" });
+  });
+  it("the typed-names box refuses: a unique + base (base suggested), a unique, a display text, a typo, a text under 3 letters", () => {
+    const m = model("poe1");
+    expect(m.checkPart("Doryani's Invitation Heavy Belt")).toEqual({ ok: false, code: "unique-base", suggest: "Heavy Belt" });
+    expect(m.checkPart("Doryani's Invitation")).toEqual({ ok: false, code: "unknown" });
+    expect(m.checkPart("Auxium Chain Belt (Legacy)")).toEqual({ ok: false, code: "display", suggest: "Chain Belt" });
+    expect(m.checkPart("[DNT] Test Gem")).toMatchObject({ ok: false, code: "display" });
+    for (const t of ["Heavy Belr", "Havy Belt", "Heavy Belts"]) expect(m.checkPart(t), t).toEqual({ ok: false, code: "unknown" });
+    for (const t of ["Be", "B", "  ", ""]) expect(m.checkPart(t), JSON.stringify(t)).toEqual({ ok: false, code: "short" });
+    expect(w.nameMessage("Be", { ok: false, code: "short" })).toBe('"Be" สั้นเกินไป — พิมพ์อย่างน้อย 3 ตัวอักษร');
+  });
+  it("a display text that is a part of a name NeverSink writes is still refused (the display rule goes first)", () => {
+    expect(model("poe2").checkPart("Thaumaturgic Flux (Level 5)")).toMatchObject({ ok: false, code: "display" });
+  });
+  it("the gem box is not touched: a whole name only (a part such as 'Vaal' is refused)", () => {
+    const m = model("poe1");
+    expect(m.checkName("Vaal")).toEqual({ ok: false, code: "unknown" });
+    expect(m.checkName("vaal arc")).toEqual({ ok: true, name: "Vaal Arc" });
+  });
   it("a name NeverSink itself writes stays accepted even in the shape of a display text", () => {
     expect(model("poe2").checkName("Thaumaturgic Flux (Level 5)")).toEqual({ ok: true, name: "Thaumaturgic Flux (Level 5)" });
   });
 
   for (const game of ["poe1", "poe2"]) {
     it(`${game}: Generate writes the base names only, as contains (BaseType "x"), and reports the rest with the reason`, () => {
-      const typed = ["Heavy Belt", "heavy belt", "Doryani's Invitation Heavy Belt", "Doryani's Invitation", "Auxium Chain Belt (Legacy)", "Heavy Belr", "Chain Belt"];
+      const typed = ["Heavy Belt", "heavy belt", "Belt", "Be", "Doryani's Invitation Heavy Belt", "Doryani's Invitation", "Auxium Chain Belt (Legacy)", "Heavy Belr", "Chain Belt"];
       const cfg: any = { [`whitelist_custom_${game}`]: [...typed.map((n) => ({ name: n, rarities: ["Normal", "Magic"], tier: "B" })), "Ruby Ring"],
         [`whitelist_gem_names_${game}`]: ["Vaal Arc", "Vaal Arc (Arc of Oscillating)", "Arc", "Arcc", "Doryani's Invitation"] };
       const base = data(game)[1];
@@ -183,12 +206,14 @@ describe("typed names and gem names are BASE names only (tested in the game 2026
       const typedLines = lines.filter((l) => /^\s+BaseType "/.test(l) && !l.includes("=="));
       for (const n of ["Heavy Belt", "Chain Belt", "Ruby Ring"]) expect(typedLines.some((l) => l.includes(`"${n}"`)), n).toBe(true);
       for (const n of ["Doryani's Invitation", "Auxium Chain Belt (Legacy)", "Heavy Belr", "Vaal Arc (Arc of Oscillating)", "Arcc"]) expect(res.text, n).not.toContain(`"${n}"`);
-      expect(res.text).not.toContain('"heavy belt"');
+      expect(typedLines.some((l) => l.includes('"heavy belt"') && l.includes('"Belt"')), "written as typed, contains").toBe(true);
       const why = Object.fromEntries(res.rejected.map((r) => [`${r.box}:${r.name}`, r.code + (r.suggest ? `>${r.suggest}` : "")]));
       expect(why["custom:Doryani's Invitation Heavy Belt"]).toBe("unique-base>Heavy Belt");
       expect(why["custom:Doryani's Invitation"]).toBe("unknown");
       expect(why["custom:Auxium Chain Belt (Legacy)"]).toBe("display>Chain Belt");
       expect(why["custom:Heavy Belr"]).toBe("unknown");
+      expect(why["custom:Be"]).toBe("short");
+      expect(res.text).not.toContain('"Be"');
       if (game === "poe1") {
         expect(why["gem:Vaal Arc (Arc of Oscillating)"]).toBe("display>Vaal Arc");
         expect(why["gem:Arcc"]).toBe("unknown");
@@ -197,12 +222,12 @@ describe("typed names and gem names are BASE names only (tested in the game 2026
       // no empty BaseType line; every name of the blocks THIS box writes is a base name (NeverSink's copied blocks are its own text, partial names included)
       expect(res.text).not.toMatch(/BaseType\s*(==)?\s*$/m);
       expect(res.text).not.toMatch(/BaseType\s*(==)?\s*""/);
-      const ok = new Set([...w.knownNames(base), ...BASES, ...filterGen.GOLD_BASETYPES, "Uncut Skill Gem", "Uncut Spirit Gem", "Uncut Support Gem"]);
+      const ok = [...w.knownNames(base), ...BASES, ...filterGen.GOLD_BASETYPES, "Uncut Skill Gem", "Uncut Spirit Gem", "Uncut Support Gem"].map((x) => x.toLowerCase());
       let mine = false, seen = 0;
       for (const l of lines) {
         if (l.startsWith("#")) mine = l.startsWith("# typed names") || l === "# gems" || l.startsWith("# uncut gem");
         if (!mine || !/^\s+BaseType/.test(l)) continue;
-        for (const m of l.matchAll(/"([^"]*)"/g)) { expect(ok.has(m[1]), `${m[1]} is not a base name`).toBe(true); seen++; }
+        for (const m of l.matchAll(/"([^"]*)"/g)) { expect(ok.some((x) => x.includes(m[1].toLowerCase())), `${m[1]} is no part of a base name`).toBe(true); seen++; }
       }
       expect(seen).toBeGreaterThan(2);
     });

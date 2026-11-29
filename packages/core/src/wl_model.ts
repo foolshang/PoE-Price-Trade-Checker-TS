@@ -145,6 +145,10 @@ export class WlModel {
   checkName(name: string): w.NameCheck {
     return (this.accepted ?? new w.AcceptedNames(this.game, this.base_text, this.extra_names)).check(name);
   }
+  /** The typed-names box: may `name` be a PART of a base name? ok = the text as typed. */
+  checkPart(name: string): w.NameCheck {
+    return (this.accepted ?? new w.AcceptedNames(this.game, this.base_text, this.extra_names)).checkPart(name);
+  }
 
   /** the lists (category ids) the settings were written with; null = a file / config from before this was recorded */
   known_lists: string[] | null = null;

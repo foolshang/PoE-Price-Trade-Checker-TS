@@ -545,7 +545,7 @@ export const GEM_DISPLAY_WHERE = "gem: display text";
 export const notBaseName = (n: string): boolean => gemDisplayText(n) || badName(n);
 
 /** Why a typed name was not accepted: the display text of an item (parentheses), a unique's name with / without its base, or a name nobody lists. */
-export type NameCode = "display" | "unique-base" | "unknown";
+export type NameCode = "display" | "unique-base" | "unknown" | "short";
 export type NameCheck = { ok: true; name: string } | { ok: false; code: NameCode; suggest?: string };
 export interface Rejected { name: string; box: "custom" | "gem"; code: NameCode; suggest?: string }
 
@@ -555,6 +555,9 @@ export interface Rejected { name: string; box: "custom" | "gem"; code: NameCode;
  * dropped again here), the gold name and the uncut gems. A unique's name, "unique + base" and every display text are NOT in it: the game
  * refuses the whole filter for them (tested in the game 2026-11-28: "Auxium Chain Belt (Legacy)" fails, "Heavy Belt" loads).
  */
+/** the shortest text the typed-names box takes: 2 letters ("Be", "Ri") match a base name almost everywhere, 3 ("Bel") is a word part */
+export const MIN_PART = 3;
+
 export class AcceptedNames {
   readonly set: Set<string>;
   private readonly lower = new Map<string, string>();
@@ -579,15 +582,29 @@ export class AcceptedNames {
     }
     return best;
   }
+  /**
+   * The typed-names box (a BaseType "contains" match): the text may be a PART of a base name (at least MIN_PART letters, any case) and is
+   * written as typed. A display text / [DNT] is refused first; a unique's name (+ base) is no part of any base so it falls to "unique-base"
+   * (the base it ends with is suggested) or "unknown".
+   */
+  checkPart(nameIn: string): NameCheck {
+    const name = pyStrip(nameIn || "");
+    if (name.length < MIN_PART) return { ok: false, code: "short" };
+    if (gemDisplayText(name) || /\[DNT\]/i.test(name)) return this.display(name);
+    const low = name.toLowerCase();
+    for (const b of this.set) if (b.toLowerCase().includes(low)) return { ok: true, name };
+    return this.check(name);
+  }
+  private display(name: string): NameCheck {
+    const plain = pyStrip(name.replace(/\s*\([^()]*\)\s*$/, "")); // "X Chain Belt (Legacy)" -> "X Chain Belt": its base may be at the end
+    const suggest = this.canonical(plain) ?? this.endsWithBase(plain);
+    return suggest ? { ok: false, code: "display", suggest } : { ok: false, code: "display" };
+  }
   check(nameIn: string): NameCheck {
     const name = pyStrip(nameIn || "");
     const ok = this.canonical(name);
     if (ok !== null) return { ok: true, name: ok };
-    if (gemDisplayText(name) || /\[DNT\]/i.test(name)) {
-      const plain = pyStrip(name.replace(/\s*\([^()]*\)\s*$/, "")); // "X Chain Belt (Legacy)" -> "X Chain Belt": its base may be at the end
-      const suggest = this.canonical(plain) ?? this.endsWithBase(plain);
-      return suggest ? { ok: false, code: "display", suggest } : { ok: false, code: "display" };
-    }
+    if (gemDisplayText(name) || /\[DNT\]/i.test(name)) return this.display(name);
     const suggest = this.endsWithBase(name);
     return suggest ? { ok: false, code: "unique-base", suggest } : { ok: false, code: "unknown" };
   }
@@ -599,6 +616,7 @@ export function nameMessage(name: string, c: Exclude<NameCheck, { ok: true }>): 
     return `"${name}" เป็นข้อความแสดงผล (มีวงเล็บ) เกมไม่มี BaseType ชื่อนี้` + (c.suggest ? ` — ใช้ "${c.suggest}" แทน` : "");
   }
   if (c.code === "unique-base") return `ใช้ "${c.suggest}" แทน "${name}" — เกมรับเฉพาะชื่อฐาน ไม่รับชื่อ unique หรือ unique + ฐาน`;
+  if (c.code === "short") return `"${name}" สั้นเกินไป — พิมพ์อย่างน้อย ${MIN_PART} ตัวอักษร`;
   return `ไม่พบชื่อ "${name}" ในรายการที่เกมรับ ตรวจตัวสะกด`;
 }
 
@@ -793,7 +811,7 @@ export function buildWhitelistFilter(game: string, cfgIn: Record<string, any> | 
   const acceptTyped = (names: string[], box: "custom" | "gem"): string[] => {
     const out: string[] = [];
     for (const n of names) {
-      const c = accepted!.check(n);
+      const c = box === "custom" ? accepted!.checkPart(n) : accepted!.check(n); // custom = part of a base name, as typed; gem = a whole name
       if (c.ok) out.push(c.name);
       else if (!rejected.some((r) => r.name === n && r.box === box)) rejected.push({ name: n, box, code: c.code, ...(c.suggest ? { suggest: c.suggest } : {}) });
     }
